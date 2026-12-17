@@ -1,0 +1,888 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		004E38B246239988B111F9D2 /* MicrophoneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB113B7E02B72E6E1FD198B8 /* MicrophoneTests.swift */; };
+		0078846DC421EF7EA4F6F132 /* HostLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3495F4665F319552EB6FCB1 /* HostLink.swift */; };
+		02A78874E33CC7E672CC6299 /* ScreenStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE4EE692C406C8CFEEDABC6B /* ScreenStream.swift */; };
+		038BC24643BF4CA3A1F217B0 /* MicrophoneBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F74DB57DCB81ECE626F55CC5 /* MicrophoneBridge.swift */; };
+		04137DF36CA6B0816252CAA3 /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35C7409ACB0ED4D7FEAAC59A /* Controls.swift */; };
+		0726C690920E8330EF54F7C1 /* PhoneVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50ABA8D73526BB2CF37E013D /* PhoneVoice.swift */; };
+		0B6E2F3C3C91EECB39F7AD18 /* DesktopSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 566D29A6E621580A83B0F30F /* DesktopSound.swift */; };
+		0C84705318062A3FE8F659A9 /* CoreAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BC80FFFFD52E3C7CED2D3577 /* CoreAudio.framework */; };
+		0E9BD013EAD84AB069F5F202 /* HostAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98DE3FADF72F92CCF3799D07 /* HostAvailability.swift */; };
+		0FCC413C7D5E0B1DCE8EE89D /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF4AA556AB2C263035B99D5D /* Pairing.swift */; };
+		112E3B53E283D7BCDC6CAECA /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 320C573C18BEF7DBCB504307 /* App.swift */; };
+		11A33225C2918D074B650FEB /* Confirmation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F62729730536AC342816A94 /* Confirmation.swift */; };
+		14D1322D864836962FED0AC6 /* SystemSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DFE209ACE33F6D3FF908730 /* SystemSound.swift */; };
+		163FAF6B4B169BD3DC726779 /* NavigationWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA8796F8340AE6E1C7FCF197 /* NavigationWire.swift */; };
+		164A0E610B9459E478862E0B /* MicrophoneCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E4752E4CB277474DDA96802 /* MicrophoneCodec.swift */; };
+		170285EDCD7CB8BF94939606 /* PhoneVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50ABA8D73526BB2CF37E013D /* PhoneVoice.swift */; };
+		1C9BB75F5E227499A5AE3DCC /* HostService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 384DFDE40D82938FCE631FE6 /* HostService.swift */; };
+		20924799E483BDD34CE58840 /* ProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 609A5D99FF57D8A0733B7F70 /* ProtocolTests.swift */; };
+		2292A5B19350FC61601BE5C1 /* HostLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3495F4665F319552EB6FCB1 /* HostLink.swift */; };
+		25A95A0BB5CB414365559296 /* ApplicationLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61219C5F6B8007FD73D100CE /* ApplicationLibrary.swift */; };
+		26CE457F2FEC1ABA177AC8DB /* DirectAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8653773619C34D2175FF8CC5 /* DirectAddress.swift */; };
+		27E6C365522CBF8977FD5E1D /* CommunityDriverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A428A01BC437BB9A25D8ABE /* CommunityDriverTests.swift */; };
+		296BE6705577FEA7903EEF2A /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48FC01BCFC7F9AB7472DACE /* Workspace.swift */; };
+		2F72E0BD724A0BCE4518077A /* ApplicationLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61219C5F6B8007FD73D100CE /* ApplicationLibrary.swift */; };
+		301FC206229B316312644214 /* TowaMicrophone.c in Sources */ = {isa = PBXBuildFile; fileRef = 5E60E6EB785AB81023BF4738 /* TowaMicrophone.c */; };
+		37696AA9C4270F5E297C4108 /* SystemSoundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD2C7B351125755A96546537 /* SystemSoundTests.swift */; };
+		3D778B5316A99AFCFB040C60 /* WindowMoves.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1B7DAAAB7BFFB848516722 /* WindowMoves.swift */; };
+		430F30E92D1FBD919F6D612F /* TowaMicrophone.bundle in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = C20AB82333E1326BA6CA13DF /* TowaMicrophone.bundle */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		490034F8B44CCA5E0EC2E53D /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35C7409ACB0ED4D7FEAAC59A /* Controls.swift */; };
+		49ECDB2DB90C633EEA63481B /* HostPanelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D42B5774BCC587CEDACCB66 /* HostPanelTests.swift */; };
+		4A4B56E580DD6974F953DBE1 /* HostAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98DE3FADF72F92CCF3799D07 /* HostAvailability.swift */; };
+		56AE9C5A15C12D543BD070FE /* ConnectionAddresses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EC7C9F3330EC14CDC020BB3 /* ConnectionAddresses.swift */; };
+		57EC8A3DBDE533CA21322987 /* ProcessResources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2583E7475DB8F0F1B1A3BD68 /* ProcessResources.swift */; };
+		5B996620C9C28DEE0EE7B783 /* SecureLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E7BB9B3F9253EAAB4893ECE /* SecureLink.swift */; };
+		5EBA874CE8E5A43A3A307A55 /* DesktopInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 430306AFB5A4261DE7A132A9 /* DesktopInput.swift */; };
+		61672AB25D97E7BB2056736A /* StopShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F4D08AC6DABDC09194764BE /* StopShortcut.swift */; };
+		616EE02B55989031DFBE112F /* HostSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F32E7E90EA41CFB354D61B53 /* HostSettings.swift */; };
+		618D459E68DF2F6921D32D68 /* MicrophoneBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F74DB57DCB81ECE626F55CC5 /* MicrophoneBridge.swift */; };
+		6AC445F94541121BA32CC070 /* ScreenStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE4EE692C406C8CFEEDABC6B /* ScreenStream.swift */; };
+		7044577AAFF2C89FFD8DF587 /* DesktopInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 430306AFB5A4261DE7A132A9 /* DesktopInput.swift */; };
+		719C446B7AAE2330A57F9054 /* StopShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F4D08AC6DABDC09194764BE /* StopShortcut.swift */; };
+		74AF82D9F0BACC7D24B10DFF /* WindowFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC6DEFA21F45805CEFEBF289 /* WindowFit.swift */; };
+		77B7C6BF22C962DEB809971F /* PairingAttention.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA66EB4B52F5CC66BC4E50CC /* PairingAttention.swift */; };
+		77D720607AEAC81252A1FB50 /* HostPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BAE26007D1A5BD3F80397DE /* HostPanel.swift */; };
+		786FCC327A1CE4A70D474265 /* Confirmation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F62729730536AC342816A94 /* Confirmation.swift */; };
+		78E22A82AE342C439ED59E48 /* HostInstance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6475F7624694FE969F4103 /* HostInstance.swift */; };
+		7C9FEC09DB60538154503ADD /* MicrophoneCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E4752E4CB277474DDA96802 /* MicrophoneCodec.swift */; };
+		7FBC88F616F7CC79B49F4C09 /* InputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7ECE2A234197CECCF2E136B9 /* InputTests.swift */; };
+		85C3D03179C545C9299124D6 /* DirectAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8653773619C34D2175FF8CC5 /* DirectAddress.swift */; };
+		87FE48FE79EBA1B26E32651C /* DesktopSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 566D29A6E621580A83B0F30F /* DesktopSound.swift */; };
+		8890E8C99C1CEB6999E60892 /* CodexUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73DCE501B6A311307790C9D2 /* CodexUsage.swift */; };
+		88BBE79BDEDC896BFE403900 /* HostInstance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B6475F7624694FE969F4103 /* HostInstance.swift */; };
+		8A12E7BB86F84312C17B76AB /* HostMaintenance.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD16A3BE9C73C1A7E6537F0D /* HostMaintenance.swift */; };
+		8D687441585BDA706F9B7906 /* PhysicalDisplays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 700E0096FC621769C76F3972 /* PhysicalDisplays.swift */; };
+		963BEA3BD6128402A4EF33FA /* WindowFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 959D4A3C3CB970749B195032 /* WindowFitTests.swift */; };
+		98710C0D84CCC39EBD410BD6 /* SystemSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DFE209ACE33F6D3FF908730 /* SystemSound.swift */; };
+		98B7B58D0C07E3F291ABA546 /* ProcessResources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2583E7475DB8F0F1B1A3BD68 /* ProcessResources.swift */; };
+		A3AC70791EED16CB98D4E866 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3E515037351E06F16CDB9C0D /* CoreFoundation.framework */; };
+		A4B74163BC68D7DD0FFBF75D /* RemoteInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD290AF6BEB335A09AB5C96F /* RemoteInput.swift */; };
+		A5510D6EBC39C057F25FDBD2 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = F48FC01BCFC7F9AB7472DACE /* Workspace.swift */; };
+		A5FAFFCD538ED47EA385B699 /* DesktopDisplays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88C7E7B028DCB51C609AEC09 /* DesktopDisplays.swift */; };
+		B07D8C9D2330572D6B705A73 /* NavigationWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA8796F8340AE6E1C7FCF197 /* NavigationWire.swift */; };
+		B07FE3A1DE1E0A11F89A1C88 /* HostSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F32E7E90EA41CFB354D61B53 /* HostSettings.swift */; };
+		B360E34977299A06416BF74B /* DesktopVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83A6D4E13D2706950C72DD7E /* DesktopVideo.swift */; };
+		B7B206CF076C3271D4F57FF7 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF4AA556AB2C263035B99D5D /* Pairing.swift */; };
+		BE157EC5197C4966BFBDD91C /* DirectAddressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 183892FAC6B34C7DB2BAAE6A /* DirectAddressTests.swift */; };
+		C0AE24C94D46F17B98BCD4D8 /* HostMaintenance.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD16A3BE9C73C1A7E6537F0D /* HostMaintenance.swift */; };
+		C2F2D177FC43F15AE4D46A65 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 321E3CEA91B0B9EF00B479B8 /* InfoPlist.strings */; };
+		C3EB049EEA580ECCE2314DEC /* HostPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BAE26007D1A5BD3F80397DE /* HostPanel.swift */; };
+		CD169BC26B1C064548100A41 /* WindowMoves.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1B7DAAAB7BFFB848516722 /* WindowMoves.swift */; };
+		CDBAA43558C6579B6F8AF506 /* CodexUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73DCE501B6A311307790C9D2 /* CodexUsage.swift */; };
+		D1731DEBA8523E5553C8C733 /* SecureLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E7BB9B3F9253EAAB4893ECE /* SecureLink.swift */; };
+		D4C621FC382BABEC0E74CA0C /* HostDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A47937E7DDDAF24F191D559 /* HostDiagnostics.swift */; };
+		D71164A6B90B3736A389C74E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 694BEA7877BBCD68C268A5C0 /* Assets.xcassets */; };
+		D8A0EDA51AF1A46ECB114A4D /* PhysicalDisplays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 700E0096FC621769C76F3972 /* PhysicalDisplays.swift */; };
+		D9406F59BC7FF905508D2501 /* RemoteInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD290AF6BEB335A09AB5C96F /* RemoteInput.swift */; };
+		D95CB22DA958FD10671BE92C /* WindowFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC6DEFA21F45805CEFEBF289 /* WindowFit.swift */; };
+		D96A52E9EA3CE4087FD933DC /* ConnectionAddresses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EC7C9F3330EC14CDC020BB3 /* ConnectionAddresses.swift */; };
+		DDC99CF6E6E431E868F7BB4E /* DesktopDisplays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88C7E7B028DCB51C609AEC09 /* DesktopDisplays.swift */; };
+		E678F4453D3255993805CB0D /* HostAvailabilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F6291D070E888835651E1F3 /* HostAvailabilityTests.swift */; };
+		ED25BA402D86B964289CCFB2 /* PairingAttention.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA66EB4B52F5CC66BC4E50CC /* PairingAttention.swift */; };
+		EE02B141B1C8F5ACD84EFBC7 /* HostDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A47937E7DDDAF24F191D559 /* HostDiagnostics.swift */; };
+		F64777296973D5EC6C143F93 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 8E32CE2B2F60EAADC90BF356 /* Localizable.strings */; };
+		FE7C7AF2B65FC210BF02AF1B /* HostService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 384DFDE40D82938FCE631FE6 /* HostService.swift */; };
+		FFB8A39A5F727F74A3E4B3CB /* DisplayRouteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47F7261CFC7DEDC125958045 /* DisplayRouteTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		79FF295C403D58CFDA396E75 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D1DD2C940ADD6303ABC75B63 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1211452F10F3D751B24AEE01;
+			remoteInfo = TowaMicrophone;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F5114CB585C205975386518E /* Embed Dependencies */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				430F30E92D1FBD919F6D612F /* TowaMicrophone.bundle in Embed Dependencies */,
+			);
+			name = "Embed Dependencies";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0BAE26007D1A5BD3F80397DE /* HostPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostPanel.swift; sourceTree = "<group>"; };
+		0D42B5774BCC587CEDACCB66 /* HostPanelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostPanelTests.swift; sourceTree = "<group>"; };
+		0E1B7DAAAB7BFFB848516722 /* WindowMoves.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowMoves.swift; sourceTree = "<group>"; };
+		13DE02D7733D097F342C701E /* TowaMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TowaMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		183892FAC6B34C7DB2BAAE6A /* DirectAddressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectAddressTests.swift; sourceTree = "<group>"; };
+		2583E7475DB8F0F1B1A3BD68 /* ProcessResources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessResources.swift; sourceTree = "<group>"; };
+		2C8FB93EC86EC265E8A3B601 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		2E5E709F7E3E391C4EA3F9C6 /* TowaMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TowaMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2F301A6B55905A4C5D3FB5C2 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		320C573C18BEF7DBCB504307 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		335A7B80C69EA8E2DB11F33B /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		35C7409ACB0ED4D7FEAAC59A /* Controls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Controls.swift; sourceTree = "<group>"; };
+		384DFDE40D82938FCE631FE6 /* HostService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostService.swift; sourceTree = "<group>"; };
+		3A47937E7DDDAF24F191D559 /* HostDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostDiagnostics.swift; sourceTree = "<group>"; };
+		3E515037351E06F16CDB9C0D /* CoreFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreFoundation.framework; path = System/Library/Frameworks/CoreFoundation.framework; sourceTree = SDKROOT; };
+		3E7BB9B3F9253EAAB4893ECE /* SecureLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureLink.swift; sourceTree = "<group>"; };
+		3F2CD01C58EC4DD8088F84FF /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		3F64DF1A4E8882D995EB5600 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		430306AFB5A4261DE7A132A9 /* DesktopInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopInput.swift; sourceTree = "<group>"; };
+		47F7261CFC7DEDC125958045 /* DisplayRouteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayRouteTests.swift; sourceTree = "<group>"; };
+		484334921B6F09FB4951C147 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		4B260CEEDFBD0C307AA1BA32 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
+		4F4D08AC6DABDC09194764BE /* StopShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StopShortcut.swift; sourceTree = "<group>"; };
+		50ABA8D73526BB2CF37E013D /* PhoneVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneVoice.swift; sourceTree = "<group>"; };
+		566D29A6E621580A83B0F30F /* DesktopSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSound.swift; sourceTree = "<group>"; };
+		5E60E6EB785AB81023BF4738 /* TowaMicrophone.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = TowaMicrophone.c; sourceTree = "<group>"; };
+		609A5D99FF57D8A0733B7F70 /* ProtocolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolTests.swift; sourceTree = "<group>"; };
+		61219C5F6B8007FD73D100CE /* ApplicationLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationLibrary.swift; sourceTree = "<group>"; };
+		6695CB3C1B92D3D20842725E /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		694BEA7877BBCD68C268A5C0 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6D4F22127D7B012D41D7881D /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		6EC7C9F3330EC14CDC020BB3 /* ConnectionAddresses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionAddresses.swift; sourceTree = "<group>"; };
+		700E0096FC621769C76F3972 /* PhysicalDisplays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhysicalDisplays.swift; sourceTree = "<group>"; };
+		73C854B3B8A2FC5E02C00273 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
+		73DCE501B6A311307790C9D2 /* CodexUsage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexUsage.swift; sourceTree = "<group>"; };
+		7A428A01BC437BB9A25D8ABE /* CommunityDriverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityDriverTests.swift; sourceTree = "<group>"; };
+		7B6475F7624694FE969F4103 /* HostInstance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostInstance.swift; sourceTree = "<group>"; };
+		7DFE209ACE33F6D3FF908730 /* SystemSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSound.swift; sourceTree = "<group>"; };
+		7E4752E4CB277474DDA96802 /* MicrophoneCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneCodec.swift; sourceTree = "<group>"; };
+		7ECE2A234197CECCF2E136B9 /* InputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputTests.swift; sourceTree = "<group>"; };
+		7F6291D070E888835651E1F3 /* HostAvailabilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostAvailabilityTests.swift; sourceTree = "<group>"; };
+		7F7DCF66EA7E811D821EA639 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/Localizable.strings; sourceTree = "<group>"; };
+		83A6D4E13D2706950C72DD7E /* DesktopVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopVideo.swift; sourceTree = "<group>"; };
+		8653773619C34D2175FF8CC5 /* DirectAddress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectAddress.swift; sourceTree = "<group>"; };
+		88C7E7B028DCB51C609AEC09 /* DesktopDisplays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopDisplays.swift; sourceTree = "<group>"; };
+		8F62729730536AC342816A94 /* Confirmation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Confirmation.swift; sourceTree = "<group>"; };
+		959D4A3C3CB970749B195032 /* WindowFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFitTests.swift; sourceTree = "<group>"; };
+		95BB8E5326D04D97C7B46DB5 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		98DE3FADF72F92CCF3799D07 /* HostAvailability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostAvailability.swift; sourceTree = "<group>"; };
+		AB113B7E02B72E6E1FD198B8 /* MicrophoneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneTests.swift; sourceTree = "<group>"; };
+		AD2C7B351125755A96546537 /* SystemSoundTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemSoundTests.swift; sourceTree = "<group>"; };
+		AE4EE692C406C8CFEEDABC6B /* ScreenStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenStream.swift; sourceTree = "<group>"; };
+		B3495F4665F319552EB6FCB1 /* HostLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostLink.swift; sourceTree = "<group>"; };
+		B577CACFF08746E3F1D71533 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
+		BA66EB4B52F5CC66BC4E50CC /* PairingAttention.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingAttention.swift; sourceTree = "<group>"; };
+		BA8796F8340AE6E1C7FCF197 /* NavigationWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationWire.swift; sourceTree = "<group>"; };
+		BC80FFFFD52E3C7CED2D3577 /* CoreAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudio.framework; path = System/Library/Frameworks/CoreAudio.framework; sourceTree = SDKROOT; };
+		BF4AA556AB2C263035B99D5D /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
+		C20AB82333E1326BA6CA13DF /* TowaMicrophone.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TowaMicrophone.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
+		C8AA2BAAA15BB77058BEDC93 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		CC9063B31335724832D3EEB9 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Localizable.strings; sourceTree = "<group>"; };
+		DD290AF6BEB335A09AB5C96F /* RemoteInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteInput.swift; sourceTree = "<group>"; };
+		E7B151E2B44514A6728C57F2 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		EA03E35C6CF3027FB58E7504 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		F32E7E90EA41CFB354D61B53 /* HostSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostSettings.swift; sourceTree = "<group>"; };
+		F48FC01BCFC7F9AB7472DACE /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		F610EDFE48EA27809DF5DE7B /* ko */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ko; path = ko.lproj/Localizable.strings; sourceTree = "<group>"; };
+		F74DB57DCB81ECE626F55CC5 /* MicrophoneBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneBridge.swift; sourceTree = "<group>"; };
+		FC6DEFA21F45805CEFEBF289 /* WindowFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFit.swift; sourceTree = "<group>"; };
+		FD16A3BE9C73C1A7E6537F0D /* HostMaintenance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostMaintenance.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		81C15CDCDFFC88DF5DED56DB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0C84705318062A3FE8F659A9 /* CoreAudio.framework in Frameworks */,
+				A3AC70791EED16CB98D4E866 /* CoreFoundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		08280DDE4DFE81A01B49373F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2E5E709F7E3E391C4EA3F9C6 /* TowaMac.app */,
+				13DE02D7733D097F342C701E /* TowaMacTests.xctest */,
+				C20AB82333E1326BA6CA13DF /* TowaMicrophone.bundle */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		349D4905952E5E55BBD92E37 /* Desktop */ = {
+			isa = PBXGroup;
+			children = (
+				88C7E7B028DCB51C609AEC09 /* DesktopDisplays.swift */,
+				430306AFB5A4261DE7A132A9 /* DesktopInput.swift */,
+				566D29A6E621580A83B0F30F /* DesktopSound.swift */,
+				83A6D4E13D2706950C72DD7E /* DesktopVideo.swift */,
+				8653773619C34D2175FF8CC5 /* DirectAddress.swift */,
+				7E4752E4CB277474DDA96802 /* MicrophoneCodec.swift */,
+				BA8796F8340AE6E1C7FCF197 /* NavigationWire.swift */,
+				BF4AA556AB2C263035B99D5D /* Pairing.swift */,
+				2583E7475DB8F0F1B1A3BD68 /* ProcessResources.swift */,
+				3E7BB9B3F9253EAAB4893ECE /* SecureLink.swift */,
+			);
+			path = Desktop;
+			sourceTree = "<group>";
+		};
+		36A3021FAA97634953B3D9B1 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				7A428A01BC437BB9A25D8ABE /* CommunityDriverTests.swift */,
+				183892FAC6B34C7DB2BAAE6A /* DirectAddressTests.swift */,
+				47F7261CFC7DEDC125958045 /* DisplayRouteTests.swift */,
+				7F6291D070E888835651E1F3 /* HostAvailabilityTests.swift */,
+				0D42B5774BCC587CEDACCB66 /* HostPanelTests.swift */,
+				7ECE2A234197CECCF2E136B9 /* InputTests.swift */,
+				AB113B7E02B72E6E1FD198B8 /* MicrophoneTests.swift */,
+				609A5D99FF57D8A0733B7F70 /* ProtocolTests.swift */,
+				AD2C7B351125755A96546537 /* SystemSoundTests.swift */,
+				959D4A3C3CB970749B195032 /* WindowFitTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		5A0A0F160765FC8C04F44F7B /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				349D4905952E5E55BBD92E37 /* Desktop */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+		5C8C5A809BB3636A67886A86 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				320C573C18BEF7DBCB504307 /* App.swift */,
+				61219C5F6B8007FD73D100CE /* ApplicationLibrary.swift */,
+				694BEA7877BBCD68C268A5C0 /* Assets.xcassets */,
+				73DCE501B6A311307790C9D2 /* CodexUsage.swift */,
+				8F62729730536AC342816A94 /* Confirmation.swift */,
+				6EC7C9F3330EC14CDC020BB3 /* ConnectionAddresses.swift */,
+				35C7409ACB0ED4D7FEAAC59A /* Controls.swift */,
+				98DE3FADF72F92CCF3799D07 /* HostAvailability.swift */,
+				3A47937E7DDDAF24F191D559 /* HostDiagnostics.swift */,
+				7B6475F7624694FE969F4103 /* HostInstance.swift */,
+				B3495F4665F319552EB6FCB1 /* HostLink.swift */,
+				FD16A3BE9C73C1A7E6537F0D /* HostMaintenance.swift */,
+				0BAE26007D1A5BD3F80397DE /* HostPanel.swift */,
+				384DFDE40D82938FCE631FE6 /* HostService.swift */,
+				F32E7E90EA41CFB354D61B53 /* HostSettings.swift */,
+				321E3CEA91B0B9EF00B479B8 /* InfoPlist.strings */,
+				8E32CE2B2F60EAADC90BF356 /* Localizable.strings */,
+				F74DB57DCB81ECE626F55CC5 /* MicrophoneBridge.swift */,
+				BA66EB4B52F5CC66BC4E50CC /* PairingAttention.swift */,
+				50ABA8D73526BB2CF37E013D /* PhoneVoice.swift */,
+				700E0096FC621769C76F3972 /* PhysicalDisplays.swift */,
+				DD290AF6BEB335A09AB5C96F /* RemoteInput.swift */,
+				AE4EE692C406C8CFEEDABC6B /* ScreenStream.swift */,
+				4F4D08AC6DABDC09194764BE /* StopShortcut.swift */,
+				7DFE209ACE33F6D3FF908730 /* SystemSound.swift */,
+				FC6DEFA21F45805CEFEBF289 /* WindowFit.swift */,
+				0E1B7DAAAB7BFFB848516722 /* WindowMoves.swift */,
+				F48FC01BCFC7F9AB7472DACE /* Workspace.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		7A715D6093BA48F032AD1F09 /* Towa */ = {
+			isa = PBXGroup;
+			children = (
+				CBF3A4BA53E7094D0DD58118 /* Towa */,
+			);
+			name = Towa;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		BE47E19359F6BCE4CCDE633D /* Microphone */ = {
+			isa = PBXGroup;
+			children = (
+				5E60E6EB785AB81023BF4738 /* TowaMicrophone.c */,
+			);
+			path = Microphone;
+			sourceTree = "<group>";
+		};
+		CBF3A4BA53E7094D0DD58118 /* Towa */ = {
+			isa = PBXGroup;
+			children = (
+				5A0A0F160765FC8C04F44F7B /* Features */,
+			);
+			path = Towa;
+			sourceTree = "<group>";
+		};
+		CE6B4C7F494D22C5C21BDD44 = {
+			isa = PBXGroup;
+			children = (
+				BE47E19359F6BCE4CCDE633D /* Microphone */,
+				5C8C5A809BB3636A67886A86 /* Sources */,
+				36A3021FAA97634953B3D9B1 /* Tests */,
+				7A715D6093BA48F032AD1F09 /* Towa */,
+				D1C56FDB0C5B22476536E31B /* Frameworks */,
+				08280DDE4DFE81A01B49373F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		D1C56FDB0C5B22476536E31B /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				BC80FFFFD52E3C7CED2D3577 /* CoreAudio.framework */,
+				3E515037351E06F16CDB9C0D /* CoreFoundation.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1211452F10F3D751B24AEE01 /* TowaMicrophone */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1F473870310FA8E294D92583 /* Build configuration list for PBXNativeTarget "TowaMicrophone" */;
+			buildPhases = (
+				5047E84E5D79652E62259C09 /* Sources */,
+				81C15CDCDFFC88DF5DED56DB /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TowaMicrophone;
+			packageProductDependencies = (
+			);
+			productName = TowaMicrophone;
+			productReference = C20AB82333E1326BA6CA13DF /* TowaMicrophone.bundle */;
+			productType = "com.apple.product-type.bundle";
+		};
+		80BF0C5AA12A2BE87B7C28E9 /* TowaMacTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7B3828DFB1D73C1902C9DF92 /* Build configuration list for PBXNativeTarget "TowaMacTests" */;
+			buildPhases = (
+				A62C03F3197567ED57B37AB0 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TowaMacTests;
+			packageProductDependencies = (
+			);
+			productName = TowaMacTests;
+			productReference = 13DE02D7733D097F342C701E /* TowaMacTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		F1E8382B7ACB77BAFAC0CFD7 /* TowaMac */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FCFF02BE7A5AF3D0B79CA57B /* Build configuration list for PBXNativeTarget "TowaMac" */;
+			buildPhases = (
+				0F905A879093BD0AE06A8845 /* Sources */,
+				70397F3E8B9D41B9B3BDB6D5 /* Resources */,
+				F5114CB585C205975386518E /* Embed Dependencies */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				0A2071371A2177ABEA5A34CB /* PBXTargetDependency */,
+			);
+			name = TowaMac;
+			packageProductDependencies = (
+			);
+			productName = TowaMac;
+			productReference = 2E5E709F7E3E391C4EA3F9C6 /* TowaMac.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D1DD2C940ADD6303ABC75B63 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					1211452F10F3D751B24AEE01 = {
+						ProvisioningStyle = Automatic;
+					};
+					80BF0C5AA12A2BE87B7C28E9 = {
+						ProvisioningStyle = Automatic;
+					};
+					F1E8382B7ACB77BAFAC0CFD7 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 73526C2F5804C7A2746516BB /* Build configuration list for PBXProject "TowaMac" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				de,
+				en,
+				es,
+				fr,
+				ja,
+				ko,
+				"pt-BR",
+				"zh-Hans",
+				"zh-Hant",
+			);
+			mainGroup = CE6B4C7F494D22C5C21BDD44;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F1E8382B7ACB77BAFAC0CFD7 /* TowaMac */,
+				80BF0C5AA12A2BE87B7C28E9 /* TowaMacTests */,
+				1211452F10F3D751B24AEE01 /* TowaMicrophone */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		70397F3E8B9D41B9B3BDB6D5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D71164A6B90B3736A389C74E /* Assets.xcassets in Resources */,
+				C2F2D177FC43F15AE4D46A65 /* InfoPlist.strings in Resources */,
+				F64777296973D5EC6C143F93 /* Localizable.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0F905A879093BD0AE06A8845 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				112E3B53E283D7BCDC6CAECA /* App.swift in Sources */,
+				25A95A0BB5CB414365559296 /* ApplicationLibrary.swift in Sources */,
+				CDBAA43558C6579B6F8AF506 /* CodexUsage.swift in Sources */,
+				786FCC327A1CE4A70D474265 /* Confirmation.swift in Sources */,
+				D96A52E9EA3CE4087FD933DC /* ConnectionAddresses.swift in Sources */,
+				04137DF36CA6B0816252CAA3 /* Controls.swift in Sources */,
+				A5FAFFCD538ED47EA385B699 /* DesktopDisplays.swift in Sources */,
+				7044577AAFF2C89FFD8DF587 /* DesktopInput.swift in Sources */,
+				0B6E2F3C3C91EECB39F7AD18 /* DesktopSound.swift in Sources */,
+				26CE457F2FEC1ABA177AC8DB /* DirectAddress.swift in Sources */,
+				0E9BD013EAD84AB069F5F202 /* HostAvailability.swift in Sources */,
+				EE02B141B1C8F5ACD84EFBC7 /* HostDiagnostics.swift in Sources */,
+				88BBE79BDEDC896BFE403900 /* HostInstance.swift in Sources */,
+				2292A5B19350FC61601BE5C1 /* HostLink.swift in Sources */,
+				8A12E7BB86F84312C17B76AB /* HostMaintenance.swift in Sources */,
+				C3EB049EEA580ECCE2314DEC /* HostPanel.swift in Sources */,
+				1C9BB75F5E227499A5AE3DCC /* HostService.swift in Sources */,
+				616EE02B55989031DFBE112F /* HostSettings.swift in Sources */,
+				038BC24643BF4CA3A1F217B0 /* MicrophoneBridge.swift in Sources */,
+				7C9FEC09DB60538154503ADD /* MicrophoneCodec.swift in Sources */,
+				B07D8C9D2330572D6B705A73 /* NavigationWire.swift in Sources */,
+				0FCC413C7D5E0B1DCE8EE89D /* Pairing.swift in Sources */,
+				77B7C6BF22C962DEB809971F /* PairingAttention.swift in Sources */,
+				0726C690920E8330EF54F7C1 /* PhoneVoice.swift in Sources */,
+				8D687441585BDA706F9B7906 /* PhysicalDisplays.swift in Sources */,
+				98B7B58D0C07E3F291ABA546 /* ProcessResources.swift in Sources */,
+				D9406F59BC7FF905508D2501 /* RemoteInput.swift in Sources */,
+				6AC445F94541121BA32CC070 /* ScreenStream.swift in Sources */,
+				D1731DEBA8523E5553C8C733 /* SecureLink.swift in Sources */,
+				719C446B7AAE2330A57F9054 /* StopShortcut.swift in Sources */,
+				98710C0D84CCC39EBD410BD6 /* SystemSound.swift in Sources */,
+				D95CB22DA958FD10671BE92C /* WindowFit.swift in Sources */,
+				CD169BC26B1C064548100A41 /* WindowMoves.swift in Sources */,
+				A5510D6EBC39C057F25FDBD2 /* Workspace.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5047E84E5D79652E62259C09 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				301FC206229B316312644214 /* TowaMicrophone.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A62C03F3197567ED57B37AB0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2F72E0BD724A0BCE4518077A /* ApplicationLibrary.swift in Sources */,
+				8890E8C99C1CEB6999E60892 /* CodexUsage.swift in Sources */,
+				27E6C365522CBF8977FD5E1D /* CommunityDriverTests.swift in Sources */,
+				11A33225C2918D074B650FEB /* Confirmation.swift in Sources */,
+				56AE9C5A15C12D543BD070FE /* ConnectionAddresses.swift in Sources */,
+				490034F8B44CCA5E0EC2E53D /* Controls.swift in Sources */,
+				DDC99CF6E6E431E868F7BB4E /* DesktopDisplays.swift in Sources */,
+				5EBA874CE8E5A43A3A307A55 /* DesktopInput.swift in Sources */,
+				87FE48FE79EBA1B26E32651C /* DesktopSound.swift in Sources */,
+				B360E34977299A06416BF74B /* DesktopVideo.swift in Sources */,
+				85C3D03179C545C9299124D6 /* DirectAddress.swift in Sources */,
+				BE157EC5197C4966BFBDD91C /* DirectAddressTests.swift in Sources */,
+				FFB8A39A5F727F74A3E4B3CB /* DisplayRouteTests.swift in Sources */,
+				4A4B56E580DD6974F953DBE1 /* HostAvailability.swift in Sources */,
+				E678F4453D3255993805CB0D /* HostAvailabilityTests.swift in Sources */,
+				D4C621FC382BABEC0E74CA0C /* HostDiagnostics.swift in Sources */,
+				78E22A82AE342C439ED59E48 /* HostInstance.swift in Sources */,
+				0078846DC421EF7EA4F6F132 /* HostLink.swift in Sources */,
+				C0AE24C94D46F17B98BCD4D8 /* HostMaintenance.swift in Sources */,
+				77D720607AEAC81252A1FB50 /* HostPanel.swift in Sources */,
+				49ECDB2DB90C633EEA63481B /* HostPanelTests.swift in Sources */,
+				FE7C7AF2B65FC210BF02AF1B /* HostService.swift in Sources */,
+				B07FE3A1DE1E0A11F89A1C88 /* HostSettings.swift in Sources */,
+				7FBC88F616F7CC79B49F4C09 /* InputTests.swift in Sources */,
+				618D459E68DF2F6921D32D68 /* MicrophoneBridge.swift in Sources */,
+				164A0E610B9459E478862E0B /* MicrophoneCodec.swift in Sources */,
+				004E38B246239988B111F9D2 /* MicrophoneTests.swift in Sources */,
+				163FAF6B4B169BD3DC726779 /* NavigationWire.swift in Sources */,
+				B7B206CF076C3271D4F57FF7 /* Pairing.swift in Sources */,
+				ED25BA402D86B964289CCFB2 /* PairingAttention.swift in Sources */,
+				170285EDCD7CB8BF94939606 /* PhoneVoice.swift in Sources */,
+				D8A0EDA51AF1A46ECB114A4D /* PhysicalDisplays.swift in Sources */,
+				57EC8A3DBDE533CA21322987 /* ProcessResources.swift in Sources */,
+				20924799E483BDD34CE58840 /* ProtocolTests.swift in Sources */,
+				A4B74163BC68D7DD0FFBF75D /* RemoteInput.swift in Sources */,
+				02A78874E33CC7E672CC6299 /* ScreenStream.swift in Sources */,
+				5B996620C9C28DEE0EE7B783 /* SecureLink.swift in Sources */,
+				61672AB25D97E7BB2056736A /* StopShortcut.swift in Sources */,
+				14D1322D864836962FED0AC6 /* SystemSound.swift in Sources */,
+				37696AA9C4270F5E297C4108 /* SystemSoundTests.swift in Sources */,
+				74AF82D9F0BACC7D24B10DFF /* WindowFit.swift in Sources */,
+				963BEA3BD6128402A4EF33FA /* WindowFitTests.swift in Sources */,
+				3D778B5316A99AFCFB040C60 /* WindowMoves.swift in Sources */,
+				296BE6705577FEA7903EEF2A /* Workspace.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		0A2071371A2177ABEA5A34CB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1211452F10F3D751B24AEE01 /* TowaMicrophone */;
+			targetProxy = 79FF295C403D58CFDA396E75 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		321E3CEA91B0B9EF00B479B8 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				6695CB3C1B92D3D20842725E /* de */,
+				3F2CD01C58EC4DD8088F84FF /* en */,
+				E7B151E2B44514A6728C57F2 /* es */,
+				95BB8E5326D04D97C7B46DB5 /* fr */,
+				EA03E35C6CF3027FB58E7504 /* ja */,
+				6D4F22127D7B012D41D7881D /* ko */,
+				484334921B6F09FB4951C147 /* pt-BR */,
+				C8AA2BAAA15BB77058BEDC93 /* zh-Hans */,
+				2C8FB93EC86EC265E8A3B601 /* zh-Hant */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+		8E32CE2B2F60EAADC90BF356 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				B577CACFF08746E3F1D71533 /* de */,
+				2F301A6B55905A4C5D3FB5C2 /* en */,
+				7F7DCF66EA7E811D821EA639 /* es */,
+				CC9063B31335724832D3EEB9 /* fr */,
+				4B260CEEDFBD0C307AA1BA32 /* ja */,
+				F610EDFE48EA27809DF5DE7B /* ko */,
+				3F64DF1A4E8882D995EB5600 /* pt-BR */,
+				335A7B80C69EA8E2DB11F33B /* zh-Hans */,
+				73C854B3B8A2FC5E02C00273 /* zh-Hant */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		19CFEA03241F5AB6DCC8ADAB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.towa.community.Mac;
+				PRODUCT_NAME = TowaCommunity;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		5C4302176A8D89A70A3D6CC1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = YES;
+				COMBINE_HIDPI_IMAGES = YES;
+				GCC_C_LANGUAGE_STANDARD = c17;
+				GCC_SYMBOLS_PRIVATE_EXTERN = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Microphone-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.towa.community.Microphone;
+				PRODUCT_NAME = TowaCommunityMicrophone;
+				SDKROOT = macosx;
+				WRAPPER_EXTENSION = driver;
+			};
+			name = Debug;
+		};
+		757A238AB29E44045B143012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				COMBINE_HIDPI_IMAGES = YES;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.towa.community.Mac;
+				PRODUCT_NAME = TowaCommunity;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		77F0CDF3281A2DCF46714D5E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		8C5F981BD68CAB8067D1250C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		935265A211EA8ADE93B44E79 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = YES;
+				COMBINE_HIDPI_IMAGES = YES;
+				GCC_C_LANGUAGE_STANDARD = c17;
+				GCC_SYMBOLS_PRIVATE_EXTERN = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Microphone-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.towa.community.Microphone;
+				PRODUCT_NAME = TowaCommunityMicrophone;
+				SDKROOT = macosx;
+				WRAPPER_EXTENSION = driver;
+			};
+			name = Release;
+		};
+		BA93D4AC76D72105761AC7FB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.towa.community.Mac.Tests;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		DA3806AEF09B4FFB8AC0414E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.towa.community.Mac.Tests;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1F473870310FA8E294D92583 /* Build configuration list for PBXNativeTarget "TowaMicrophone" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C4302176A8D89A70A3D6CC1 /* Debug */,
+				935265A211EA8ADE93B44E79 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		73526C2F5804C7A2746516BB /* Build configuration list for PBXProject "TowaMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				77F0CDF3281A2DCF46714D5E /* Debug */,
+				8C5F981BD68CAB8067D1250C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7B3828DFB1D73C1902C9DF92 /* Build configuration list for PBXNativeTarget "TowaMacTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BA93D4AC76D72105761AC7FB /* Debug */,
+				DA3806AEF09B4FFB8AC0414E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FCFF02BE7A5AF3D0B79CA57B /* Build configuration list for PBXNativeTarget "TowaMac" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				19CFEA03241F5AB6DCC8ADAB /* Debug */,
+				757A238AB29E44045B143012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D1DD2C940ADD6303ABC75B63 /* Project object */;
+}

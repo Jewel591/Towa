@@ -1,0 +1,111 @@
+name: TowaMac
+options:
+  developmentLanguage: en
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: YES
+    ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: 1
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_EMIT_LOC_STRINGS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  TowaMicrophone:
+    type: bundle
+    platform: macOS
+    sources:
+      - Microphone
+    dependencies:
+      - sdk: CoreAudio.framework
+      - sdk: CoreFoundation.framework
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.towa.community.Microphone
+      PRODUCT_NAME: TowaCommunityMicrophone
+      WRAPPER_EXTENSION: driver
+      GENERATE_INFOPLIST_FILE: NO
+      GCC_C_LANGUAGE_STANDARD: c17
+      GCC_SYMBOLS_PRIVATE_EXTERN: YES
+      CODE_SIGNING_ALLOWED: YES
+    info:
+      path: Microphone-Info.plist
+      properties:
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleName: Towa Community Microphone
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFPlugInDynamicRegistration: "NO"
+        CFPlugInFactories:
+          31D23520-1F1A-44B2-B89D-A402BCEDC893: TowaMicrophoneFactory
+        CFPlugInTypes:
+          443ABAB8-E7B3-491A-B985-BEB9187030DB:
+            - 31D23520-1F1A-44B2-B89D-A402BCEDC893
+  TowaMac:
+    type: application
+    dependencies:
+      - target: TowaMicrophone
+        embed: true
+        codeSign: true
+        copy:
+          destination: plugins
+    platform: macOS
+    sources: &sources
+      - Sources
+      - ../Towa/Features/Desktop/NavigationWire.swift
+      - ../Towa/Features/Desktop/Pairing.swift
+      - ../Towa/Features/Desktop/SecureLink.swift
+      - ../Towa/Features/Desktop/DesktopInput.swift
+      - ../Towa/Features/Desktop/DesktopSound.swift
+      - ../Towa/Features/Desktop/DesktopDisplays.swift
+      - ../Towa/Features/Desktop/DirectAddress.swift
+      - ../Towa/Features/Desktop/MicrophoneCodec.swift
+      - ../Towa/Features/Desktop/ProcessResources.swift
+    info:
+      path: Info.plist
+      properties:
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleName: Towa
+        CFBundleDisplayName: Towa Community
+        DriverSigningTeam: "$(DEVELOPMENT_TEAM)"
+        NSBonjourServices: ["_towa._tcp"]
+        NSLocalNetworkUsageDescription: Allow your iPhone or iPad to find and connect to this Mac.
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHighResolutionCapable: true
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.towa.community.Mac
+      PRODUCT_NAME: TowaCommunity
+      ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  TowaMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - path: Sources
+        excludes: ["App.swift", "*.lproj", "*.xcassets"]
+      - ../Towa/Features/Desktop/NavigationWire.swift
+      - ../Towa/Features/Desktop/Pairing.swift
+      - ../Towa/Features/Desktop/SecureLink.swift
+      - ../Towa/Features/Desktop/DesktopInput.swift
+      - ../Towa/Features/Desktop/DesktopSound.swift
+      - ../Towa/Features/Desktop/DesktopDisplays.swift
+      - ../Towa/Features/Desktop/DirectAddress.swift
+      - ../Towa/Features/Desktop/MicrophoneCodec.swift
+      - ../Towa/Features/Desktop/ProcessResources.swift
+      - ../Towa/Features/Desktop/DesktopVideo.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: org.towa.community.Mac.Tests
+schemes:
+  TowaMac:
+    build:
+      targets:
+        TowaMac: all
+        TowaMacTests: [test]
+    test:
+      targets: [TowaMacTests]

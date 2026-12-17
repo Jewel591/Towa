@@ -1,0 +1,738 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0F00A7820571C74540493D4C /* AppleSettingsDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA0400FBFD881CDF195767C8 /* AppleSettingsDesign.swift */; };
+		17A0E26CE304AFBFEEA45827 /* ProductCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = E931D56457F5A6C557A0F32E /* ProductCapabilities.swift */; };
+		19C6E26A6597B2369BEE8129 /* DesktopMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4739C967FD690AAA2A21419 /* DesktopMetricsTests.swift */; };
+		1CB9271ABBE5737A6F1A397F /* DesktopInteractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BD430B6C667BC74CFFC4AAB /* DesktopInteractionTests.swift */; };
+		21BA5497351EC6980DA9C413 /* SetupGuideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CFBF0D7FBCFB4439A1A8323 /* SetupGuideTests.swift */; };
+		25B32BD2882E813A7956E1A8 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 6BCF7609CF32E115285AB1CA /* PrivacyInfo.xcprivacy */; };
+		267F197C50420A0B430045EA /* DesktopAppShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2650F8FDA423755BCF70B53A /* DesktopAppShelf.swift */; };
+		296E89B1CD8BE36304FCF8A4 /* SetupGuideContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FAFF056E40C85C96E09EF58 /* SetupGuideContent.swift */; };
+		3B7AC5C75DD721944D72EFD7 /* OnboardingState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BCDC4BE0EE03530B0C01872 /* OnboardingState.swift */; };
+		3DC6291F9B450DE998947F0A /* NavigationWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 298453CD6477B0E21B7A3AD0 /* NavigationWire.swift */; };
+		3E9A85AE1189B534611222A5 /* DesktopDraftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D2D5E1825F6B5C523DE2A5B /* DesktopDraftStore.swift */; };
+		46C0B57E5A5001A70A4995C6 /* DirectConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9438DD5FC6AC8FB1B170E33B /* DirectConnection.swift */; };
+		4722B932A832AF97253EDCEE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F57F966C002EED8371E10B0 /* SettingsView.swift */; };
+		4D4A88C2B2575BA3DAF87AC9 /* DesktopDisplays.swift in Sources */ = {isa = PBXBuildFile; fileRef = A96D3AD922BD82F15BD9913A /* DesktopDisplays.swift */; };
+		5555B7EBD79D34BE2ACE312B /* MacRecordsViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05E799E39651DF8125224260 /* MacRecordsViews.swift */; };
+		5C3AAA6CAFD55BC8082BDBC9 /* SetupGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CC2E5237A55D36204107E69 /* SetupGuide.swift */; };
+		5DB8BD2E579221312E50473B /* MacRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC1826915822097F80213E12 /* MacRecords.swift */; };
+		62E3379584E594B2CF5FB41F /* DesktopCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68F7CFE3761F22C7775E0C4E /* DesktopCanvas.swift */; };
+		6428C091D52A04FC2459E417 /* MacRecordsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F895C7D41A1BFB539005314 /* MacRecordsTests.swift */; };
+		6676A79A43CF1DA0AC121D62 /* DesktopInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11BA4D7741FA32A55BCBFB78 /* DesktopInput.swift */; };
+		6702FE43FFBE2F671F06EACF /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 1043D8E30643B4991FFE5E5F /* InfoPlist.xcstrings */; };
+		67479EB5F24519D98FE46F25 /* DesktopSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = F572565827286BFFA61DC4D2 /* DesktopSession.swift */; };
+		6D6446A95093FBCB55CCA44C /* DesktopExperienceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F9B9E24FFEFBD8B07B18A08 /* DesktopExperienceTests.swift */; };
+		6FAA03D1C162703282CB8843 /* AppleSettingsFoundation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B631FC85659E4A5FEB342CDB /* AppleSettingsFoundation.swift */; };
+		72121BD1978A0E334CA77E87 /* MacSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 892A549973315696E81D5787 /* MacSearch.swift */; };
+		724EBD80114B002BBF398A94 /* DesktopMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C84A359204DEEDC834BD36B /* DesktopMetrics.swift */; };
+		72AFA3F06006E7EFB8AF58A8 /* MacListTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44B1F19AF89C012B43861BFC /* MacListTests.swift */; };
+		791076666361D07D3F17D0DB /* MicrophoneCodec.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8659C5BA6020DDA336D2735C /* MicrophoneCodec.swift */; };
+		825439DFF6A2EFC93FB726BE /* l10n-lint-allowlist.txt in Resources */ = {isa = PBXBuildFile; fileRef = BBE1DA6BA15534C0A0BDD1FD /* l10n-lint-allowlist.txt */; };
+		8470A41A70C8D3ACC5B05E4F /* DesktopVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B952EEE1BF5A360346F629F /* DesktopVideo.swift */; };
+		8E7D437F818392BD260821D2 /* DesktopChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD8B66CE93029412728A31F /* DesktopChrome.swift */; };
+		8E88BC81C2055992EF2BECED /* Palette.swift in Sources */ = {isa = PBXBuildFile; fileRef = E23E4D9CDCB0F7136077801F /* Palette.swift */; };
+		92CF355713A87CC1116C8CE0 /* Pairing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C7188B6E7AFB99A7714A906 /* Pairing.swift */; };
+		958648D2AE0CE0D13071311B /* ThemePreference.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0AE3FEE33C8FAB96941C228 /* ThemePreference.swift */; };
+		9EE15F27A8F07BF7C579FA2B /* DiscoveryGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E4B1F7E92E2CBF1567E42D1 /* DiscoveryGallery.swift */; };
+		A1DD379080CC02A81C8468AC /* ProcessResources.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9EB0B989B658033C3FC5FEA /* ProcessResources.swift */; };
+		A1ED4C2BCF63545CA0A8ED66 /* TowaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 306AB3CC68FFBB66DC9FA92F /* TowaApp.swift */; };
+		A252E11990DADCED414B4B8A /* DesktopNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D2FA7152EDBA8E945A4E12E /* DesktopNavigation.swift */; };
+		A2D1B1C3E6F1D1ED9FB03A5B /* DesktopWireTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 845B71FE249044AA89A21ED7 /* DesktopWireTests.swift */; };
+		A327F7F6EE713D8F4F6AC03D /* ThemePreferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1370CCD5E7B0ECD60CA2E7E9 /* ThemePreferenceTests.swift */; };
+		A819B3657E3926BC9FB8830A /* MacArtwork.swift in Sources */ = {isa = PBXBuildFile; fileRef = A86D86C6A1E49C0A82608E9B /* MacArtwork.swift */; };
+		AF48438564565AC164A1DCB9 /* SoundPlayback.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCEAAE8A7EA38D7D86A55E63 /* SoundPlayback.swift */; };
+		B126E43902554079070C08B4 /* DiscoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1CE26B2245BE38F736AFE81 /* DiscoveryTests.swift */; };
+		B3D669252E33B7720E91A90E /* DesktopKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D91F39A454A84B5DC496D6D2 /* DesktopKeyTests.swift */; };
+		B7B715A814E55D8A26204DF4 /* DesktopOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6C64D92D4FBAE8EB9F0D6A0 /* DesktopOptions.swift */; };
+		BB2E366199886FCEBB2A9A6C /* VoiceDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D566BF38639B6ECA42E61EA /* VoiceDraft.swift */; };
+		C422A6E7E27F246F627C2C8E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFB96CD35D747D64C1EF270 /* RootView.swift */; };
+		C9840D8135972022939C4A22 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 9CC33779EEFB5D09F52A5E57 /* Localizable.xcstrings */; };
+		CDDEDE48D79E59A7D4EABA7D /* ThemeSettingsPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = CFC66874A18615531F07F78D /* ThemeSettingsPicker.swift */; };
+		D030208260B7C84DC5C5D7D3 /* DesktopViewport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9824F2560E2506AFA9B813FB /* DesktopViewport.swift */; };
+		D16CDBE5058DE668DA0489B8 /* DesktopApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC94FC04CDA55AB6751AA0B7 /* DesktopApps.swift */; };
+		D5F1741FFBBE326CF211B8B7 /* DesktopShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBE76C3BCDB0962911B2E9A6 /* DesktopShortcut.swift */; };
+		D66516075740B9D8AA68C1FA /* DesktopFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 328C00FBD5CEC250942000D3 /* DesktopFlow.swift */; };
+		E4DEAEAE3D1E8BB845FD0B70 /* DesktopSound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FD25F85695902425B084281 /* DesktopSound.swift */; };
+		EA262B98FEFD04DBBD6B726C /* DesktopKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD73076F9BDB1329DA865A80 /* DesktopKeyboard.swift */; };
+		EBDDE045386592D529C2F347 /* AppleSettingsListRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01B83D54B4E427D5DF96C3F2 /* AppleSettingsListRows.swift */; };
+		F561B2BAAD3329F26D42B7BB /* DirectAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43D0C3C117A6A912ACDBBB48 /* DirectAddress.swift */; };
+		F801AF42EA2346F13A5982AD /* DesktopMicrophone.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28B3171AE74E60B0220F6C49 /* DesktopMicrophone.swift */; };
+		FAE36C89DC9D5FE3F54796DF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4B8BF741B5657D9A05205D19 /* Assets.xcassets */; };
+		FD9A4897FFE7C9B922FFB387 /* SecureLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 696FC3566AD766BDE70B23F3 /* SecureLink.swift */; };
+		FEDA678F419BA778B22FA1E6 /* LanguageSettingsLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1FA45A09497C7F7647778F /* LanguageSettingsLink.swift */; };
+		FF746F24CC77552154157AF9 /* DesktopView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C5B904DD3943FEAA4D36D61 /* DesktopView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5DB21F049E67B47BC6F9B831 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F2391ABF6032D9D552D8A171 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DDF0B976CD26E9D274E1BBA8;
+			remoteInfo = Towa;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		01B83D54B4E427D5DF96C3F2 /* AppleSettingsListRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSettingsListRows.swift; sourceTree = "<group>"; };
+		0421866164E7FC5B5D8A7B19 /* Towa.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Towa.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		05E799E39651DF8125224260 /* MacRecordsViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRecordsViews.swift; sourceTree = "<group>"; };
+		0E4B1F7E92E2CBF1567E42D1 /* DiscoveryGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryGallery.swift; sourceTree = "<group>"; };
+		1043D8E30643B4991FFE5E5F /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		11BA4D7741FA32A55BCBFB78 /* DesktopInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopInput.swift; sourceTree = "<group>"; };
+		1370CCD5E7B0ECD60CA2E7E9 /* ThemePreferenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemePreferenceTests.swift; sourceTree = "<group>"; };
+		1FD25F85695902425B084281 /* DesktopSound.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSound.swift; sourceTree = "<group>"; };
+		2650F8FDA423755BCF70B53A /* DesktopAppShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopAppShelf.swift; sourceTree = "<group>"; };
+		28B3171AE74E60B0220F6C49 /* DesktopMicrophone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopMicrophone.swift; sourceTree = "<group>"; };
+		298453CD6477B0E21B7A3AD0 /* NavigationWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationWire.swift; sourceTree = "<group>"; };
+		2C1FA45A09497C7F7647778F /* LanguageSettingsLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageSettingsLink.swift; sourceTree = "<group>"; };
+		2F895C7D41A1BFB539005314 /* MacRecordsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRecordsTests.swift; sourceTree = "<group>"; };
+		2FAFF056E40C85C96E09EF58 /* SetupGuideContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupGuideContent.swift; sourceTree = "<group>"; };
+		306AB3CC68FFBB66DC9FA92F /* TowaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TowaApp.swift; sourceTree = "<group>"; };
+		328C00FBD5CEC250942000D3 /* DesktopFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopFlow.swift; sourceTree = "<group>"; };
+		3C84A359204DEEDC834BD36B /* DesktopMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopMetrics.swift; sourceTree = "<group>"; };
+		43D0C3C117A6A912ACDBBB48 /* DirectAddress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectAddress.swift; sourceTree = "<group>"; };
+		44B1F19AF89C012B43861BFC /* MacListTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacListTests.swift; sourceTree = "<group>"; };
+		4B8BF741B5657D9A05205D19 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		4F57F966C002EED8371E10B0 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		4F9B9E24FFEFBD8B07B18A08 /* DesktopExperienceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopExperienceTests.swift; sourceTree = "<group>"; };
+		56DBC941CA680D00E11ECEAE /* TowaTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TowaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C5B904DD3943FEAA4D36D61 /* DesktopView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopView.swift; sourceTree = "<group>"; };
+		5C7188B6E7AFB99A7714A906 /* Pairing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Pairing.swift; sourceTree = "<group>"; };
+		5CC2E5237A55D36204107E69 /* SetupGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupGuide.swift; sourceTree = "<group>"; };
+		68F7CFE3761F22C7775E0C4E /* DesktopCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopCanvas.swift; sourceTree = "<group>"; };
+		696FC3566AD766BDE70B23F3 /* SecureLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureLink.swift; sourceTree = "<group>"; };
+		6BCF7609CF32E115285AB1CA /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		6CFBF0D7FBCFB4439A1A8323 /* SetupGuideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupGuideTests.swift; sourceTree = "<group>"; };
+		6D2FA7152EDBA8E945A4E12E /* DesktopNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopNavigation.swift; sourceTree = "<group>"; };
+		845B71FE249044AA89A21ED7 /* DesktopWireTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopWireTests.swift; sourceTree = "<group>"; };
+		8659C5BA6020DDA336D2735C /* MicrophoneCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneCodec.swift; sourceTree = "<group>"; };
+		892A549973315696E81D5787 /* MacSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacSearch.swift; sourceTree = "<group>"; };
+		8B952EEE1BF5A360346F629F /* DesktopVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopVideo.swift; sourceTree = "<group>"; };
+		8BCDC4BE0EE03530B0C01872 /* OnboardingState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingState.swift; sourceTree = "<group>"; };
+		8CD8B66CE93029412728A31F /* DesktopChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopChrome.swift; sourceTree = "<group>"; };
+		8D2D5E1825F6B5C523DE2A5B /* DesktopDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopDraftStore.swift; sourceTree = "<group>"; };
+		9438DD5FC6AC8FB1B170E33B /* DirectConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectConnection.swift; sourceTree = "<group>"; };
+		9824F2560E2506AFA9B813FB /* DesktopViewport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopViewport.swift; sourceTree = "<group>"; };
+		9BD430B6C667BC74CFFC4AAB /* DesktopInteractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopInteractionTests.swift; sourceTree = "<group>"; };
+		9CC33779EEFB5D09F52A5E57 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		9D566BF38639B6ECA42E61EA /* VoiceDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceDraft.swift; sourceTree = "<group>"; };
+		A1CE26B2245BE38F736AFE81 /* DiscoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscoveryTests.swift; sourceTree = "<group>"; };
+		A6C64D92D4FBAE8EB9F0D6A0 /* DesktopOptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopOptions.swift; sourceTree = "<group>"; };
+		A86D86C6A1E49C0A82608E9B /* MacArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacArtwork.swift; sourceTree = "<group>"; };
+		A96D3AD922BD82F15BD9913A /* DesktopDisplays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopDisplays.swift; sourceTree = "<group>"; };
+		B631FC85659E4A5FEB342CDB /* AppleSettingsFoundation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSettingsFoundation.swift; sourceTree = "<group>"; };
+		B9EB0B989B658033C3FC5FEA /* ProcessResources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessResources.swift; sourceTree = "<group>"; };
+		BA0400FBFD881CDF195767C8 /* AppleSettingsDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSettingsDesign.swift; sourceTree = "<group>"; };
+		BBE1DA6BA15534C0A0BDD1FD /* l10n-lint-allowlist.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "l10n-lint-allowlist.txt"; sourceTree = "<group>"; };
+		BCEAAE8A7EA38D7D86A55E63 /* SoundPlayback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundPlayback.swift; sourceTree = "<group>"; };
+		CAFB96CD35D747D64C1EF270 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		CFC66874A18615531F07F78D /* ThemeSettingsPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeSettingsPicker.swift; sourceTree = "<group>"; };
+		D0AE3FEE33C8FAB96941C228 /* ThemePreference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemePreference.swift; sourceTree = "<group>"; };
+		D91F39A454A84B5DC496D6D2 /* DesktopKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopKeyTests.swift; sourceTree = "<group>"; };
+		E23E4D9CDCB0F7136077801F /* Palette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Palette.swift; sourceTree = "<group>"; };
+		E931D56457F5A6C557A0F32E /* ProductCapabilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductCapabilities.swift; sourceTree = "<group>"; };
+		EBE76C3BCDB0962911B2E9A6 /* DesktopShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopShortcut.swift; sourceTree = "<group>"; };
+		EC1826915822097F80213E12 /* MacRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacRecords.swift; sourceTree = "<group>"; };
+		F4739C967FD690AAA2A21419 /* DesktopMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopMetricsTests.swift; sourceTree = "<group>"; };
+		F572565827286BFFA61DC4D2 /* DesktopSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopSession.swift; sourceTree = "<group>"; };
+		FC94FC04CDA55AB6751AA0B7 /* DesktopApps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopApps.swift; sourceTree = "<group>"; };
+		FD73076F9BDB1329DA865A80 /* DesktopKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopKeyboard.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		275C26F54FD61AF3B42D5FCE /* Desktop */ = {
+			isa = PBXGroup;
+			children = (
+				FC94FC04CDA55AB6751AA0B7 /* DesktopApps.swift */,
+				2650F8FDA423755BCF70B53A /* DesktopAppShelf.swift */,
+				68F7CFE3761F22C7775E0C4E /* DesktopCanvas.swift */,
+				8CD8B66CE93029412728A31F /* DesktopChrome.swift */,
+				A96D3AD922BD82F15BD9913A /* DesktopDisplays.swift */,
+				8D2D5E1825F6B5C523DE2A5B /* DesktopDraftStore.swift */,
+				328C00FBD5CEC250942000D3 /* DesktopFlow.swift */,
+				11BA4D7741FA32A55BCBFB78 /* DesktopInput.swift */,
+				FD73076F9BDB1329DA865A80 /* DesktopKeyboard.swift */,
+				3C84A359204DEEDC834BD36B /* DesktopMetrics.swift */,
+				28B3171AE74E60B0220F6C49 /* DesktopMicrophone.swift */,
+				6D2FA7152EDBA8E945A4E12E /* DesktopNavigation.swift */,
+				A6C64D92D4FBAE8EB9F0D6A0 /* DesktopOptions.swift */,
+				F572565827286BFFA61DC4D2 /* DesktopSession.swift */,
+				EBE76C3BCDB0962911B2E9A6 /* DesktopShortcut.swift */,
+				1FD25F85695902425B084281 /* DesktopSound.swift */,
+				8B952EEE1BF5A360346F629F /* DesktopVideo.swift */,
+				5C5B904DD3943FEAA4D36D61 /* DesktopView.swift */,
+				9824F2560E2506AFA9B813FB /* DesktopViewport.swift */,
+				43D0C3C117A6A912ACDBBB48 /* DirectAddress.swift */,
+				9438DD5FC6AC8FB1B170E33B /* DirectConnection.swift */,
+				0E4B1F7E92E2CBF1567E42D1 /* DiscoveryGallery.swift */,
+				A86D86C6A1E49C0A82608E9B /* MacArtwork.swift */,
+				EC1826915822097F80213E12 /* MacRecords.swift */,
+				05E799E39651DF8125224260 /* MacRecordsViews.swift */,
+				892A549973315696E81D5787 /* MacSearch.swift */,
+				8659C5BA6020DDA336D2735C /* MicrophoneCodec.swift */,
+				298453CD6477B0E21B7A3AD0 /* NavigationWire.swift */,
+				5C7188B6E7AFB99A7714A906 /* Pairing.swift */,
+				B9EB0B989B658033C3FC5FEA /* ProcessResources.swift */,
+				696FC3566AD766BDE70B23F3 /* SecureLink.swift */,
+				BCEAAE8A7EA38D7D86A55E63 /* SoundPlayback.swift */,
+				9D566BF38639B6ECA42E61EA /* VoiceDraft.swift */,
+			);
+			path = Desktop;
+			sourceTree = "<group>";
+		};
+		2CB5DD46F9DC4E73EB68FD46 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				8BCDC4BE0EE03530B0C01872 /* OnboardingState.swift */,
+				5CC2E5237A55D36204107E69 /* SetupGuide.swift */,
+				2FAFF056E40C85C96E09EF58 /* SetupGuideContent.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
+		408A3A9C321AFBCBD1DCC83D = {
+			isa = PBXGroup;
+			children = (
+				8277A8B98F9CB0AF3FA6F34D /* Towa */,
+				B2D1BA461243423527D37068 /* TowaTests */,
+				5906E9832F2CA37DFE634602 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5906E9832F2CA37DFE634602 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0421866164E7FC5B5D8A7B19 /* Towa.app */,
+				56DBC941CA680D00E11ECEAE /* TowaTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		8277A8B98F9CB0AF3FA6F34D /* Towa */ = {
+			isa = PBXGroup;
+			children = (
+				4B8BF741B5657D9A05205D19 /* Assets.xcassets */,
+				A1049A6D1F9F4CB4FC6BC29F /* App */,
+				AC82AE59E13230481346F123 /* DesignSystem */,
+				BC9FCCF7AB950191FF597D41 /* Features */,
+				9A5E0CABF5FE2529CF894D42 /* Resources */,
+			);
+			path = Towa;
+			sourceTree = "<group>";
+		};
+		9A5E0CABF5FE2529CF894D42 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				1043D8E30643B4991FFE5E5F /* InfoPlist.xcstrings */,
+				BBE1DA6BA15534C0A0BDD1FD /* l10n-lint-allowlist.txt */,
+				9CC33779EEFB5D09F52A5E57 /* Localizable.xcstrings */,
+				6BCF7609CF32E115285AB1CA /* PrivacyInfo.xcprivacy */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		A1049A6D1F9F4CB4FC6BC29F /* App */ = {
+			isa = PBXGroup;
+			children = (
+				E931D56457F5A6C557A0F32E /* ProductCapabilities.swift */,
+				CAFB96CD35D747D64C1EF270 /* RootView.swift */,
+				D0AE3FEE33C8FAB96941C228 /* ThemePreference.swift */,
+				306AB3CC68FFBB66DC9FA92F /* TowaApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		AC82AE59E13230481346F123 /* DesignSystem */ = {
+			isa = PBXGroup;
+			children = (
+				BA0400FBFD881CDF195767C8 /* AppleSettingsDesign.swift */,
+				B631FC85659E4A5FEB342CDB /* AppleSettingsFoundation.swift */,
+				01B83D54B4E427D5DF96C3F2 /* AppleSettingsListRows.swift */,
+				E23E4D9CDCB0F7136077801F /* Palette.swift */,
+			);
+			path = DesignSystem;
+			sourceTree = "<group>";
+		};
+		B2D1BA461243423527D37068 /* TowaTests */ = {
+			isa = PBXGroup;
+			children = (
+				4F9B9E24FFEFBD8B07B18A08 /* DesktopExperienceTests.swift */,
+				9BD430B6C667BC74CFFC4AAB /* DesktopInteractionTests.swift */,
+				D91F39A454A84B5DC496D6D2 /* DesktopKeyTests.swift */,
+				F4739C967FD690AAA2A21419 /* DesktopMetricsTests.swift */,
+				845B71FE249044AA89A21ED7 /* DesktopWireTests.swift */,
+				A1CE26B2245BE38F736AFE81 /* DiscoveryTests.swift */,
+				44B1F19AF89C012B43861BFC /* MacListTests.swift */,
+				2F895C7D41A1BFB539005314 /* MacRecordsTests.swift */,
+				6CFBF0D7FBCFB4439A1A8323 /* SetupGuideTests.swift */,
+				1370CCD5E7B0ECD60CA2E7E9 /* ThemePreferenceTests.swift */,
+			);
+			path = TowaTests;
+			sourceTree = "<group>";
+		};
+		B8567B18392437B4BDA85C8E /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				2C1FA45A09497C7F7647778F /* LanguageSettingsLink.swift */,
+				4F57F966C002EED8371E10B0 /* SettingsView.swift */,
+				CFC66874A18615531F07F78D /* ThemeSettingsPicker.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		BC9FCCF7AB950191FF597D41 /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				275C26F54FD61AF3B42D5FCE /* Desktop */,
+				2CB5DD46F9DC4E73EB68FD46 /* Onboarding */,
+				B8567B18392437B4BDA85C8E /* Settings */,
+			);
+			path = Features;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7304C580485E9FCB20956D08 /* TowaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BE57CC4DD08628EAF2E7066F /* Build configuration list for PBXNativeTarget "TowaTests" */;
+			buildPhases = (
+				71DB8CD7139CC1A1C0DA54A3 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EE78D299A98BE7482B7747B7 /* PBXTargetDependency */,
+			);
+			name = TowaTests;
+			packageProductDependencies = (
+			);
+			productName = TowaTests;
+			productReference = 56DBC941CA680D00E11ECEAE /* TowaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		DDF0B976CD26E9D274E1BBA8 /* Towa */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 044986183D65FEBDF9CF703E /* Build configuration list for PBXNativeTarget "Towa" */;
+			buildPhases = (
+				7D0E4EFF17EF76E090C68521 /* Sources */,
+				7446F75D45F4CAC3BE735AA1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Towa;
+			packageProductDependencies = (
+			);
+			productName = Towa;
+			productReference = 0421866164E7FC5B5D8A7B19 /* Towa.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		F2391ABF6032D9D552D8A171 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					7304C580485E9FCB20956D08 = {
+						ProvisioningStyle = Automatic;
+					};
+					DDF0B976CD26E9D274E1BBA8 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 5326FB73AC297C5AA73EA9FD /* Build configuration list for PBXProject "Towa" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				de,
+				en,
+				es,
+				fr,
+				ja,
+				ko,
+				"pt-BR",
+				"zh-Hans",
+				"zh-Hant",
+			);
+			mainGroup = 408A3A9C321AFBCBD1DCC83D;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				DDF0B976CD26E9D274E1BBA8 /* Towa */,
+				7304C580485E9FCB20956D08 /* TowaTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7446F75D45F4CAC3BE735AA1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FAE36C89DC9D5FE3F54796DF /* Assets.xcassets in Resources */,
+				6702FE43FFBE2F671F06EACF /* InfoPlist.xcstrings in Resources */,
+				C9840D8135972022939C4A22 /* Localizable.xcstrings in Resources */,
+				25B32BD2882E813A7956E1A8 /* PrivacyInfo.xcprivacy in Resources */,
+				825439DFF6A2EFC93FB726BE /* l10n-lint-allowlist.txt in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		71DB8CD7139CC1A1C0DA54A3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6D6446A95093FBCB55CCA44C /* DesktopExperienceTests.swift in Sources */,
+				1CB9271ABBE5737A6F1A397F /* DesktopInteractionTests.swift in Sources */,
+				B3D669252E33B7720E91A90E /* DesktopKeyTests.swift in Sources */,
+				19C6E26A6597B2369BEE8129 /* DesktopMetricsTests.swift in Sources */,
+				A2D1B1C3E6F1D1ED9FB03A5B /* DesktopWireTests.swift in Sources */,
+				B126E43902554079070C08B4 /* DiscoveryTests.swift in Sources */,
+				72AFA3F06006E7EFB8AF58A8 /* MacListTests.swift in Sources */,
+				6428C091D52A04FC2459E417 /* MacRecordsTests.swift in Sources */,
+				21BA5497351EC6980DA9C413 /* SetupGuideTests.swift in Sources */,
+				A327F7F6EE713D8F4F6AC03D /* ThemePreferenceTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7D0E4EFF17EF76E090C68521 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0F00A7820571C74540493D4C /* AppleSettingsDesign.swift in Sources */,
+				6FAA03D1C162703282CB8843 /* AppleSettingsFoundation.swift in Sources */,
+				EBDDE045386592D529C2F347 /* AppleSettingsListRows.swift in Sources */,
+				267F197C50420A0B430045EA /* DesktopAppShelf.swift in Sources */,
+				D16CDBE5058DE668DA0489B8 /* DesktopApps.swift in Sources */,
+				62E3379584E594B2CF5FB41F /* DesktopCanvas.swift in Sources */,
+				8E7D437F818392BD260821D2 /* DesktopChrome.swift in Sources */,
+				4D4A88C2B2575BA3DAF87AC9 /* DesktopDisplays.swift in Sources */,
+				3E9A85AE1189B534611222A5 /* DesktopDraftStore.swift in Sources */,
+				D66516075740B9D8AA68C1FA /* DesktopFlow.swift in Sources */,
+				6676A79A43CF1DA0AC121D62 /* DesktopInput.swift in Sources */,
+				EA262B98FEFD04DBBD6B726C /* DesktopKeyboard.swift in Sources */,
+				724EBD80114B002BBF398A94 /* DesktopMetrics.swift in Sources */,
+				F801AF42EA2346F13A5982AD /* DesktopMicrophone.swift in Sources */,
+				A252E11990DADCED414B4B8A /* DesktopNavigation.swift in Sources */,
+				B7B715A814E55D8A26204DF4 /* DesktopOptions.swift in Sources */,
+				67479EB5F24519D98FE46F25 /* DesktopSession.swift in Sources */,
+				D5F1741FFBBE326CF211B8B7 /* DesktopShortcut.swift in Sources */,
+				E4DEAEAE3D1E8BB845FD0B70 /* DesktopSound.swift in Sources */,
+				8470A41A70C8D3ACC5B05E4F /* DesktopVideo.swift in Sources */,
+				FF746F24CC77552154157AF9 /* DesktopView.swift in Sources */,
+				D030208260B7C84DC5C5D7D3 /* DesktopViewport.swift in Sources */,
+				F561B2BAAD3329F26D42B7BB /* DirectAddress.swift in Sources */,
+				46C0B57E5A5001A70A4995C6 /* DirectConnection.swift in Sources */,
+				9EE15F27A8F07BF7C579FA2B /* DiscoveryGallery.swift in Sources */,
+				FEDA678F419BA778B22FA1E6 /* LanguageSettingsLink.swift in Sources */,
+				A819B3657E3926BC9FB8830A /* MacArtwork.swift in Sources */,
+				5DB8BD2E579221312E50473B /* MacRecords.swift in Sources */,
+				5555B7EBD79D34BE2ACE312B /* MacRecordsViews.swift in Sources */,
+				72121BD1978A0E334CA77E87 /* MacSearch.swift in Sources */,
+				791076666361D07D3F17D0DB /* MicrophoneCodec.swift in Sources */,
+				3DC6291F9B450DE998947F0A /* NavigationWire.swift in Sources */,
+				3B7AC5C75DD721944D72EFD7 /* OnboardingState.swift in Sources */,
+				92CF355713A87CC1116C8CE0 /* Pairing.swift in Sources */,
+				8E88BC81C2055992EF2BECED /* Palette.swift in Sources */,
+				A1DD379080CC02A81C8468AC /* ProcessResources.swift in Sources */,
+				17A0E26CE304AFBFEEA45827 /* ProductCapabilities.swift in Sources */,
+				C422A6E7E27F246F627C2C8E /* RootView.swift in Sources */,
+				FD9A4897FFE7C9B922FFB387 /* SecureLink.swift in Sources */,
+				4722B932A832AF97253EDCEE /* SettingsView.swift in Sources */,
+				5C3AAA6CAFD55BC8082BDBC9 /* SetupGuide.swift in Sources */,
+				296E89B1CD8BE36304FCF8A4 /* SetupGuideContent.swift in Sources */,
+				AF48438564565AC164A1DCB9 /* SoundPlayback.swift in Sources */,
+				958648D2AE0CE0D13071311B /* ThemePreference.swift in Sources */,
+				CDDEDE48D79E59A7D4EABA7D /* ThemeSettingsPicker.swift in Sources */,
+				A1ED4C2BCF63545CA0A8ED66 /* TowaApp.swift in Sources */,
+				BB2E366199886FCEBB2A9A6C /* VoiceDraft.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		EE78D299A98BE7482B7747B7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DDF0B976CD26E9D274E1BBA8 /* Towa */;
+			targetProxy = 5DB21F049E67B47BC6F9B831 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		06A3BD183F8C8E786446863A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TOWA_PREFIX).Tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Towa.app/Towa";
+			};
+			name = Debug;
+		};
+		25BBEB9E2D5A991C1CBDE557 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TOWA_PREFIX).Tests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Towa.app/Towa";
+			};
+			name = Release;
+		};
+		3137BA1D84BAF92329E09A9D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 26.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TOWA_PREFIX = org.towa.community;
+			};
+			name = Release;
+		};
+		34DECA35D606BBE9A84B617B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Towa/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Towa Community";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TOWA_PREFIX).Mobile";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		432A9A5CBE52F5E3A8912A64 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = Towa/Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Towa Community";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(TOWA_PREFIX).Mobile";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A60FBBBB394AA450B417D668 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 26.0.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TOWA_PREFIX = org.towa.community;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		044986183D65FEBDF9CF703E /* Build configuration list for PBXNativeTarget "Towa" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				432A9A5CBE52F5E3A8912A64 /* Debug */,
+				34DECA35D606BBE9A84B617B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		5326FB73AC297C5AA73EA9FD /* Build configuration list for PBXProject "Towa" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A60FBBBB394AA450B417D668 /* Debug */,
+				3137BA1D84BAF92329E09A9D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		BE57CC4DD08628EAF2E7066F /* Build configuration list for PBXNativeTarget "TowaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				06A3BD183F8C8E786446863A /* Debug */,
+				25BBEB9E2D5A991C1CBDE557 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = F2391ABF6032D9D552D8A171 /* Project object */;
+}

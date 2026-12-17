@@ -1,0 +1,87 @@
+# reason: Towa 为固定应用品牌，系统应用名称沿用原拼写。
+{"catalog":"InfoPlist.xcstrings","locale":"de","key":"CFBundleName","leaf":"/stringUnit","value":"Towa"}
+{"catalog":"InfoPlist.xcstrings","locale":"es","key":"CFBundleName","leaf":"/stringUnit","value":"Towa"}
+{"catalog":"InfoPlist.xcstrings","locale":"fr","key":"CFBundleName","leaf":"/stringUnit","value":"Towa"}
+{"catalog":"InfoPlist.xcstrings","locale":"ja","key":"CFBundleName","leaf":"/stringUnit","value":"Towa"}
+{"catalog":"InfoPlist.xcstrings","locale":"ko","key":"CFBundleName","leaf":"/stringUnit","value":"Towa"}
+{"catalog":"InfoPlist.xcstrings","locale":"pt-BR","key":"CFBundleName","leaf":"/stringUnit","value":"Towa"}
+{"catalog":"InfoPlist.xcstrings","locale":"zh-Hans","key":"CFBundleName","leaf":"/stringUnit","value":"Towa"}
+{"catalog":"InfoPlist.xcstrings","locale":"zh-Hant","key":"CFBundleName","leaf":"/stringUnit","value":"Towa"}
+# reason: Mac 为 Apple 产品名，德语和巴西葡萄牙语的复数均使用 Macs。
+{"catalog":"Localizable.xcstrings","locale":"de","key":"Mac","leaf":"/stringUnit","value":"Mac"}
+{"catalog":"Localizable.xcstrings","locale":"es","key":"Mac","leaf":"/stringUnit","value":"Mac"}
+{"catalog":"Localizable.xcstrings","locale":"fr","key":"Mac","leaf":"/stringUnit","value":"Mac"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"Mac","leaf":"/stringUnit","value":"Mac"}
+{"catalog":"Localizable.xcstrings","locale":"ko","key":"Mac","leaf":"/stringUnit","value":"Mac"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"Mac","leaf":"/stringUnit","value":"Mac"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hans","key":"Mac","leaf":"/stringUnit","value":"Mac"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hant","key":"Mac","leaf":"/stringUnit","value":"Mac"}
+{"catalog":"Localizable.xcstrings","locale":"de","key":"Macs","leaf":"/stringUnit","value":"Macs"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"Macs","leaf":"/stringUnit","value":"Macs"}
+# reason: 键盘修饰键沿用对应语言的 Mac 键帽名称。
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"Command","leaf":"/stringUnit","value":"Command"}
+{"catalog":"Localizable.xcstrings","locale":"ko","key":"Command","leaf":"/stringUnit","value":"Command"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"Command","leaf":"/stringUnit","value":"Command"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hans","key":"Command","leaf":"/stringUnit","value":"Command"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hant","key":"Command","leaf":"/stringUnit","value":"Command"}
+{"catalog":"Localizable.xcstrings","locale":"es","key":"Control","leaf":"/stringUnit","value":"Control"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"Control","leaf":"/stringUnit","value":"Control"}
+{"catalog":"Localizable.xcstrings","locale":"ko","key":"Control","leaf":"/stringUnit","value":"Control"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"Control","leaf":"/stringUnit","value":"Control"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hans","key":"Control","leaf":"/stringUnit","value":"Control"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hant","key":"Control","leaf":"/stringUnit","value":"Control"}
+{"catalog":"Localizable.xcstrings","locale":"fr","key":"Option","leaf":"/stringUnit","value":"Option"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"Option","leaf":"/stringUnit","value":"Option"}
+{"catalog":"Localizable.xcstrings","locale":"ko","key":"Option","leaf":"/stringUnit","value":"Option"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"Option","leaf":"/stringUnit","value":"Option"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hans","key":"Option","leaf":"/stringUnit","value":"Option"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hant","key":"Option","leaf":"/stringUnit","value":"Option"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"Shift","leaf":"/stringUnit","value":"Shift"}
+{"catalog":"Localizable.xcstrings","locale":"ko","key":"Shift","leaf":"/stringUnit","value":"Shift"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"Shift","leaf":"/stringUnit","value":"Shift"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hans","key":"Shift","leaf":"/stringUnit","value":"Shift"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hant","key":"Shift","leaf":"/stringUnit","value":"Shift"}
+# reason: 网络诊断中的帧率、传输速率和延迟保留通用单位与原格式占位符。
+{"catalog":"Localizable.xcstrings","locale":"de","key":"%@ fps","leaf":"/stringUnit","value":"%@ fps"}
+{"catalog":"Localizable.xcstrings","locale":"es","key":"%@ fps","leaf":"/stringUnit","value":"%@ fps"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"%@ fps","leaf":"/stringUnit","value":"%@ fps"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"%@ fps","leaf":"/stringUnit","value":"%@ fps"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"%@ kbps","leaf":"/stringUnit","value":"%@ kbps"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"%@ kbps","leaf":"/stringUnit","value":"%@ kbps"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hans","key":"%@ kbps","leaf":"/stringUnit","value":"%@ kbps"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hant","key":"%@ kbps","leaf":"/stringUnit","value":"%@ kbps"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"%@ Mbps","leaf":"/stringUnit","value":"%@ Mbps"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"%@ Mbps","leaf":"/stringUnit","value":"%@ Mbps"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hans","key":"%@ Mbps","leaf":"/stringUnit","value":"%@ Mbps"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hant","key":"%@ Mbps","leaf":"/stringUnit","value":"%@ Mbps"}
+{"catalog":"Localizable.xcstrings","locale":"de","key":"%@ ms","leaf":"/stringUnit","value":"%@ ms"}
+{"catalog":"Localizable.xcstrings","locale":"es","key":"%@ ms","leaf":"/stringUnit","value":"%@ ms"}
+{"catalog":"Localizable.xcstrings","locale":"fr","key":"%@ ms","leaf":"/stringUnit","value":"%@ ms"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"%@ ms","leaf":"/stringUnit","value":"%@ ms"}
+{"catalog":"Localizable.xcstrings","locale":"de","key":"%lld fps","leaf":"/stringUnit","value":"%lld fps"}
+{"catalog":"Localizable.xcstrings","locale":"es","key":"%lld fps","leaf":"/stringUnit","value":"%lld fps"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"%lld fps","leaf":"/stringUnit","value":"%lld fps"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"%lld fps","leaf":"/stringUnit","value":"%lld fps"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"%lld Mbps","leaf":"/stringUnit","value":"%lld Mbps"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"%lld Mbps","leaf":"/stringUnit","value":"%lld Mbps"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hans","key":"%lld Mbps","leaf":"/stringUnit","value":"%lld Mbps"}
+{"catalog":"Localizable.xcstrings","locale":"zh-Hant","key":"%lld Mbps","leaf":"/stringUnit","value":"%lld Mbps"}
+# reason: 相应语言的系统确认按钮使用 OK，触控板使用 Trackpad。
+{"catalog":"Localizable.xcstrings","locale":"de","key":"OK","leaf":"/stringUnit","value":"OK"}
+{"catalog":"Localizable.xcstrings","locale":"fr","key":"OK","leaf":"/stringUnit","value":"OK"}
+{"catalog":"Localizable.xcstrings","locale":"ja","key":"OK","leaf":"/stringUnit","value":"OK"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"OK","leaf":"/stringUnit","value":"OK"}
+{"catalog":"Localizable.xcstrings","locale":"de","key":"Trackpad","leaf":"/stringUnit","value":"Trackpad"}
+{"catalog":"Localizable.xcstrings","locale":"es","key":"Trackpad","leaf":"/stringUnit","value":"Trackpad"}
+{"catalog":"Localizable.xcstrings","locale":"fr","key":"Trackpad","leaf":"/stringUnit","value":"Trackpad"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"Trackpad","leaf":"/stringUnit","value":"Trackpad"}
+# reason: 德语网络术语 Jitter、德语和巴西葡萄牙语连接状态 Offline 均沿用当地常用拼写。
+{"catalog":"Localizable.xcstrings","locale":"de","key":"Jitter","leaf":"/stringUnit","value":"Jitter"}
+{"catalog":"Localizable.xcstrings","locale":"de","key":"Offline","leaf":"/stringUnit","value":"Offline"}
+{"catalog":"Localizable.xcstrings","locale":"pt-BR","key":"Offline","leaf":"/stringUnit","value":"Offline"}
+# reason: 法语 Session、德语 Status 和 Video 以及德法两种语言的 Version 与英语同形。
+{"catalog":"Localizable.xcstrings","locale":"fr","key":"Session","leaf":"/stringUnit","value":"Session"}
+{"catalog":"Localizable.xcstrings","locale":"de","key":"Status","leaf":"/stringUnit","value":"Status"}
+{"catalog":"Localizable.xcstrings","locale":"de","key":"Version","leaf":"/stringUnit","value":"Version"}
+{"catalog":"Localizable.xcstrings","locale":"fr","key":"Version","leaf":"/stringUnit","value":"Version"}
+{"catalog":"Localizable.xcstrings","locale":"de","key":"Video","leaf":"/stringUnit","value":"Video"}

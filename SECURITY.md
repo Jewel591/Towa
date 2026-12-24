@@ -1,5 +1,15 @@
-# 安全说明
+# Security
 
-仅与自己信任的设备配对。远程控制可读取屏幕并向当前用户会话发送输入。设备遗失时，从 Mac 设备列表撤销其配对。跨网连接建议使用可信专网，避免将控制端口直接暴露到公网。
+[简体中文](SECURITY.zh-Hans.md)
 
-请通过此仓库 Security 页面中的 Report a vulnerability 私下报告安全问题。如该入口不可用，请先在 Issue 中请求私密联系方式，不要披露漏洞细节。提供系统版本、复现步骤与影响范围。不要在公开讨论中上传配对码、密钥、私人桌面截图、真实设备地址或完整日志。
+## Report a vulnerability
+
+Report security problems privately. Open the Security tab of this repository and choose **Report a vulnerability**. If that option isn't available, open an issue that asks for a private way to contact us, and leave out the details of the problem.
+
+Include your system version, the steps to reproduce the problem, and what it affects. Don't post pairing codes, keys, screenshots of a private desktop, real device addresses, or full logs in public.
+
+## Use Towa safely
+
+- Pair only with devices you trust. A connected device can see your screen and send input to the current user session.
+- If you lose a device, remove its pairing from the device list in Towa on your Mac.
+- To connect from another network, use a private network you trust. Don't expose the control port directly to the internet.

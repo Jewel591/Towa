@@ -1,19 +1,23 @@
-# 从源码构建 Towa Community
+# Build Towa Community from source
 
-在安装完整 Xcode 的 Mac 上解压源码，进入含本文件的目录。工程已生成，无需下载 Swift 包。部署目标为 macOS 26 或更高版本。验证环境使用 Xcode 27.3。仅修改工程定义时需要 XcodeGen 2.44.1，运行 `xcodegen generate --spec Mac/project.yml`。
+[简体中文](BUILD.zh-Hans.md)
 
-## 无开发者账号的编译检查
+You need a Mac with the full version of Xcode. Open a terminal in the folder that contains this file. The project is already generated, and there are no Swift packages to download. It runs on macOS 26 or later and was last checked with Xcode 27.3.
+
+You need XcodeGen 2.44.1 only if you change the project definition. In that case, run `xcodegen generate --spec Mac/project.yml`.
+
+## Check that it builds, without a developer account
 
 ```sh
 xcodebuild -project Mac/TowaMac.xcodeproj -scheme TowaMac -destination platform=macOS CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= build-for-testing
 ```
 
-此命令生成临时签名的 Mac 应用。将末尾的 `build-for-testing` 换为 `test` 可在本机执行 Mac 单测。
+This produces an ad hoc signed Mac app. To run the Mac unit tests, replace `build-for-testing` at the end with `test`.
 
-## 在设备上使用
+## Use it with your devices
 
-1. 在 Xcode 打开 Mac/TowaMac.xcodeproj，选择 TowaMac 和本机。主机与驱动选择同一开发团队。启动主机后按提示授予屏幕录制和辅助功能权限。
-2. 在 iPhone 或 iPad 上从 [App Store](https://apps.apple.com/app/id6844894540) 安装 Towa。自构建版使用独立身份，需要重新配对。跨网连接需自行提供可达网络。
-3. 手机麦克风转发需要有效的 Apple 签名及相同的团队标识。临时签名不能安装或移除系统驱动。正式签名后可执行 `Scripts/check-microphone-driver "/完整路径/TowaCommunity.app"`，在临时目录验证驱动，不改动系统目录。详见 [Mac 权限说明](docs/Towa-Mac.md)。
+1. Open `Mac/TowaMac.xcodeproj` in Xcode, then select the TowaMac scheme and your Mac. Choose the same development team for the app and the driver. Start the app and allow Screen Recording and Accessibility when asked. macOS 27 calls the second one Device Control and Data Access.
+2. Install Towa on your iPhone or iPad from the [App Store](https://apps.apple.com/app/id6844894540). Your own build has a separate identity, so you need to pair again even if you already use the official app. To connect from another network, you need to provide a network that both devices can reach.
+3. To use your iPhone or iPad as a microphone for the Mac, both the app and the driver need a valid Apple signature from the same team. An ad hoc signed build can't install or remove the system driver. After signing, you can run `Scripts/check-microphone-driver "/full/path/to/TowaCommunity.app"`. It checks the driver in a temporary folder and doesn't change system folders. See the [notes on the Mac app](docs/Towa-Mac.md) (in Chinese).
 
-本版本不包含官方更新、商店推广、远程错误上报和支持服务。请参阅 [品牌说明](BRANDING.md) 与 [安全说明](SECURITY.md)。
+This version does not include official updates, App Store promotion, remote error reporting, or support. See [BRANDING.md](BRANDING.md) and [SECURITY.md](SECURITY.md).

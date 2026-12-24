@@ -1,5 +1,7 @@
-# 品牌与许可
+# Name, icon, and license
 
-官方 iPhone、iPad 和 Mac 版本目前全部功能免费。此仓库提供 Mac 版可自行构建的社区源码，适用 [Towa 社区许可协议](LICENSE)。
+[简体中文](BRANDING.zh-Hans.md)
 
-自构建版本使用独立图标、应用标识和驱动标识。对外分发修改版时，请按协议第四、五条使用独立名称和图标，注明修改内容及非官方身份。可以在说明中写明「基于 Towa」。
+All features of the official iPhone, iPad, and Mac apps are currently free. This repository provides source code that you can use to build the Mac app yourself, under the [Towa Community License](LICENSE) ([English translation](LICENSE.en.md)).
+
+Builds from this source use their own icon, app identifier, and driver identifier. If you distribute a modified version, Articles 4 and 5 of the license require you to use your own name and icon, describe your changes, and state that your version is not official. You may say that it is "based on Towa".

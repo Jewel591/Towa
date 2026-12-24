@@ -1,13 +1,15 @@
-# 贡献指南
+# Contributing
 
-你可以按[社区许可协议](LICENSE)自行修改和免费分享。公开分叉、提出问题和参与讨论均不代表同意额外授权。
+[简体中文](CONTRIBUTING.zh-Hans.md)
 
-## 提交修改
+You can change Towa for Mac and share your version for free under the [community license](LICENSE) ([English translation](LICENSE.en.md)). Publishing a fork, opening an issue, or joining a discussion does not grant any additional license.
 
-请在拉取请求中说明使用场景、改动范围、构建方式及验证结果。请勿提交个人设备信息、密钥、签名文件、用户数据或无权再分发的内容。涉及安全问题请先阅读[安全说明](SECURITY.md)。
+## Submit a change
 
-供官方合入的贡献需要每位相关权利人或其授权代表在拉取请求中明确确认以下内容，并列明第三方材料及许可。若提交后新增贡献者或授权范围变化，需补充确认。
+In your pull request, describe the use case, what you changed, how you built it, and how you tested it. Don't include personal device information, keys, signing files, user data, or anything you don't have the right to share. For security problems, read [SECURITY.md](SECURITY.md) first.
 
-> 我确认有权提交本次贡献，同意以 Towa 社区许可协议 1.0 授权社区，并明确同意第九条关于官方免费版本的独立授权。本人已列明涉及的第三方材料和许可。
+Before a contribution can go into the official version, everyone who holds rights in it, or their authorized representative, needs to confirm the statement below in the pull request and list any third-party material and its license. If contributors are added or the scope changes later, please confirm again.
 
-维护者会在合入之前核对并保存同意记录。未获必要授权的内容不会合入官方版本。
+> I confirm that I have the right to submit this contribution. I license it to the community under the Towa Community License 1.0, and I expressly agree to Article 9 on the separate license for official free versions. I have listed all third-party material involved and its license.
+
+You can confirm in English or [Chinese](CONTRIBUTING.zh-Hans.md). Maintainers check and keep a record of this confirmation before merging. Contributions without the required permission are not merged into the official version.

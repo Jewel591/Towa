@@ -1,0 +1,18 @@
+#!/bin/bash
+set -eu
+app="${1:?Pass the full path to a built TowaCommunity.app}"
+driver="$app/Contents/PlugIns/TowaCommunityMicrophone.driver"
+codesign --verify --strict --deep "$driver"
+plutil -extract CFBundleExecutable raw "$driver/Contents/Info.plist"
+temp=$(mktemp -d)
+trap 'rm -f "$temp/test"; rmdir "$temp"' EXIT
+xcrun clang -std=c17 -Wall -Werror -framework CoreFoundation -framework CoreAudio "$(dirname "$0")/../Mac/DriverTests/DriverTest.c" -o "$temp/test"
+"$temp/test" "$driver"
+root="$(dirname "$0")/../Mac"
+xcrun swiftc -parse-as-library "$root/Sources/HostMaintenance.swift" "$root/DriverTests/DriverMaintenanceTest.swift" -o "$temp/test"
+team=$(plutil -extract DriverSigningTeam raw "$app/Contents/Info.plist")
+if [[ -z "$team" ]]; then
+    echo "临时签名构建仅验证驱动接口，跳过需要开发团队签名的安装与移除测试。"
+    exit 0
+fi
+"$temp/test" "$driver" "$team"

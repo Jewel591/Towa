@@ -30,9 +30,9 @@ Install Towa on both devices.
 2. **On your iPhone or iPad**, join the same network, open Towa, and allow local network access.
 3. **Choose your Mac** and enter the six-digit code it shows. You pair only once.
 
-**To use another Mac**, install Towa 0.2 or later on both. Choose **Share This Mac** on one and **Use Another Mac** on the other.
+**To use another Mac**, install Towa 0.2 or later on both and connect them to the same network or with a Thunderbolt cable. Choose **Share This Mac** on one and **Use Another Mac** on the other.
 
-**Away from home**, put both devices on one private network, such as Tailscale. Then choose **Connect by Address** and enter your Mac's address on that network.
+**Away from home**, put your iPhone or iPad and your Mac on one private network, such as Tailscale. On your iPhone or iPad, choose **Connect by Address** and enter your Mac's address on that network. The Mac app can't connect by address.
 
 The [setup guide](https://gettowa.app/#setup) covers permissions and connection problems.
 

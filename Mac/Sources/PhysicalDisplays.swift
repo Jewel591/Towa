@@ -12,7 +12,7 @@ import VideoToolbox
         // 首次创建硬件编码器可能耗时数百毫秒。保持按需创建，让主线程仍可停止共享。
         @concurrent func makeEncoder(
             mode: VideoMode,
-            prepare: @Sendable (VideoMode, HEVCEncoder.Profile) -> VTCompressionSession? = { HEVCEncoder.prepareSession($0, $1) }
+            prepare: @escaping @Sendable (VideoMode, HEVCEncoder.Profile) -> VTCompressionSession? = { HEVCEncoder.prepareSession($0, $1) }
         ) async throws -> HEVCEncoder {
             try HEVCEncoder(mode: mode, prepare: prepare, output: output, fail: { fail(.encodingFailed) })
         }
@@ -40,8 +40,9 @@ import VideoToolbox
     }
     let open: @MainActor (DesktopDisplay, HEVCEncoder, SystemSound, Callbacks) throws -> any HostCapture
 
-    func available(allowOthers: Bool) -> [DesktopDisplay] {
-        allowOthers ? items : items.filter(\.main)
+    /// `granted` 是主机主动提供的 5K 屏。它的开关就是对这一块屏的授权，不连带开放其他副屏。
+    func available(allowOthers: Bool, granted: UInt32? = nil) -> [DesktopDisplay] {
+        allowOthers ? items : items.filter { $0.main || $0.id == granted }
     }
 
     static func physical() async throws -> Self {
@@ -50,7 +51,7 @@ import VideoToolbox
         return HostScreens(items: PhysicalDisplays.available(screens)) { target, encoder, sound, callbacks in
             guard let display = screens.first(where: { $0.displayID == target.id }) else { throw LinkError.missingVideo }
             return try ScreenStream(display: display, bounds: target.bounds, encoder: encoder, sound: sound,
-                                    firstBuffer: callbacks.firstBuffer, fail: callbacks.fail)
+                                    output: callbacks.output, firstBuffer: callbacks.firstBuffer, fail: callbacks.fail)
         }
     }
 }
@@ -63,6 +64,11 @@ import VideoToolbox
     func setViewerPaused(_ paused: Bool)
     func setReduced(_ enabled: Bool) -> Bool
     func navigationGlyphs(_ frames: [String: CGRect]) async -> [String: Data]
+    var crop: CGRect? { get }
+    func pixels(for crop: CGRect?) -> CGSize
+    func setCrop(_ crop: CGRect?)
+    func acknowledge(_ id: Int)
+    func acknowledgeBands(_ id: Int)
     func repair()
     func start() async throws
     func stop()
@@ -96,6 +102,67 @@ extension ScreenStream: HostCapture {}
             if a.bounds.minX != b.bounds.minX { return a.bounds.minX < b.bounds.minX }
             return a.id < b.id
         }
+    }
+}
+
+/// 连接期间让主屏镜像 5K 屏，原有窗口随主屏进入 5K 画面。
+/// 改动只在本进程内有效，正常结束时按快照恢复，进程意外退出时由系统撤销。
+@MainActor struct DesktopMirror {
+    private struct Saved {
+        let id: UInt32
+        let master: UInt32
+        let origin: CGPoint
+        let mode: CGDisplayMode?
+    }
+    private let target: UInt32
+    private let saved: [Saved]
+
+    /// 主屏和正在镜像主屏的显示器一起改为镜像 5K 屏，其他副屏不动。
+    nonisolated static func members(main: UInt32, target: UInt32, mirrors: [UInt32: UInt32]) -> [UInt32] {
+        guard main != target else { return [] }
+        return mirrors.keys.filter { $0 != target && ($0 == main || mirrors[$0] == main) }.sorted()
+    }
+
+    init?(onto target: UInt32) {
+        var ids = [UInt32](repeating: 0, count: 32), count: UInt32 = 0
+        guard CGGetOnlineDisplayList(32, &ids, &count) == .success else { return nil }
+        let online = ids.prefix(Int(count)).filter { $0 != target }
+        let mirrors = Dictionary(uniqueKeysWithValues: online.map { ($0, CGDisplayMirrorsDisplay($0)) })
+        self.target = target
+        // 恢复时副屏也要回到原位，因此记录全部显示器。
+        saved = online.map { Saved(id: $0, master: mirrors[$0] ?? kCGNullDirectDisplay,
+                                   origin: CGDisplayBounds($0).origin, mode: CGDisplayCopyDisplayMode($0)) }
+        let members = Self.members(main: CGMainDisplayID(), target: target, mirrors: mirrors)
+        guard !members.isEmpty else { return }
+        let applied = Self.configure { config in
+            members.allSatisfy { CGConfigureDisplayMirrorOfDisplay(config, $0, target) == .success }
+                && CGConfigureDisplayOrigin(config, target, 0, 0) == .success
+        }
+        guard applied else { return nil }
+    }
+
+    func restore() {
+        let online = saved.filter { CGDisplayIsOnline($0.id) != 0 }
+        guard online.contains(where: { CGDisplayMirrorsDisplay($0.id) == target }) else { return }
+        _ = Self.configure { config in
+            for item in online {
+                CGConfigureDisplayMirrorOfDisplay(config, item.id, item.master)
+                guard item.master == kCGNullDirectDisplay else { continue }
+                if let mode = item.mode { CGConfigureDisplayWithDisplayMode(config, item.id, mode, nil) }
+                CGConfigureDisplayOrigin(config, item.id, Int32(item.origin.x), Int32(item.origin.y))
+            }
+            // 5K 屏随后就会移除，先让出主屏的位置。
+            let edge = online.map { $0.origin.x + CGFloat($0.mode?.width ?? 0) }.max() ?? 0
+            CGConfigureDisplayOrigin(config, target, Int32(edge), 0)
+            return true
+        }
+    }
+
+    private static func configure(_ change: (CGDisplayConfigRef) -> Bool) -> Bool {
+        var config: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&config) == .success, let config else { return false }
+        guard change(config) else { CGCancelDisplayConfiguration(config); return false }
+        return CGCompleteDisplayConfiguration(config, .forAppOnly) == .success
     }
 }
 
@@ -146,8 +213,8 @@ extension DisplayCatalog {
 }
 
 extension DisplayRoute {
-    func permitsOutput(_ generation: Int, allowOthers: Bool, primary: () -> UInt32?) -> Bool {
+    func permitsOutput(_ generation: Int, allowOthers: Bool, granted: UInt32? = nil, primary: () -> UInt32?) -> Bool {
         guard let catalog, catalog.generation == generation else { return false }
-        return allowOthers || (!switching && catalog.selected == primary())
+        return allowOthers || (!switching && (catalog.selected == granted || catalog.selected == primary()))
     }
 }

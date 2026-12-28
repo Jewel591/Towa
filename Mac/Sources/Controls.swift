@@ -20,6 +20,10 @@ struct Controls {
     var buttons: [String: AXUIElement] = [:]
     var reason: NavigationEmptyReason?
     var iconFrames: [String: CGRect] = [:]
+    var sidebar: SidebarToggle?
+    var app: String?
+    /// 侧边栏已折叠，按钮来自上次展开时的记录，当前窗口中没有对应控件。
+    var recalled = false
 
     func matches(_ other: Controls) -> Bool {
         items == other.items && window == other.window && reason == other.reason
@@ -51,6 +55,46 @@ struct Controls {
         return CGRect(x: center - side / 2, y: button.midY - side / 2, width: side, height: side)
     }
 
+    /// 用网页内容自带的搜索取出全部控件。逐层遍历常在到达目标之前用完数量上限，
+    /// 按坐标查询在 Claude 中会返回上一次查询的结果，两者都不可靠。
+    private static func search(in window: AXUIElement) -> [(element: AXUIElement, role: String, frame: CGRect)] {
+        // Codex 把标题栏按钮排在整个聊天列表之后，上限要容得下列表。
+        let query: [String: Any] = ["AXSearchKey": "AXControlSearchKey", "AXDirection": "AXDirectionNext",
+                                    "AXResultsLimit": 1000, "AXImmediateDescendantsOnly": false]
+        var queue = [window], visited = 0
+        var pages: [(element: AXUIElement, frame: CGRect)] = []
+        while visited < min(queue.count, 60), !Task.isCancelled {
+            let element = queue[visited]
+            visited += 1
+            if attribute(element, "AXRole") as? String == "AXWebArea" {
+                pages.append((element, WindowFit.frame(of: element) ?? .zero))
+            } else {
+                queue += attribute(element, "AXChildren") as? [AXUIElement] ?? []
+            }
+        }
+        for index in mainPages(pages.map(\.frame)) {
+            var found: CFTypeRef?
+            AXUIElementCopyParameterizedAttributeValue(pages[index].element, "AXUIElementsForSearchPredicate" as CFString, query as CFDictionary, &found)
+            let controls = (found as? [AXUIElement] ?? []).compactMap { control -> (AXUIElement, String, CGRect)? in
+                guard let role = attribute(control, "AXRole") as? String, ["AXButton", "AXRadioButton"].contains(role),
+                      let frame = WindowFit.frame(of: control), !frame.isEmpty else { return nil }
+                return (control, role, frame)
+            }
+            if !controls.isEmpty { return controls }
+        }
+        return []
+    }
+
+    /// 应用内置浏览器打开的网页也是网页内容，后台标签页同样在内，且可能排在前面。应用自身的界面铺满窗口，面积最大。
+    static func mainPages(_ frames: [CGRect]) -> [Int] {
+        let areas = frames.map { $0.width * $0.height }
+        return areas.indices.filter { areas[$0] == areas.max() }
+    }
+
+    private static func label(_ element: AXUIElement, where matches: (String) -> Bool) -> String? {
+        ["AXDescription", "AXTitle", "AXHelp"].lazy.compactMap { attribute(element, $0) as? String }.first(where: matches)
+    }
+
     static func scan(_ app: NSRunningApplication? = NSWorkspace.shared.frontmostApplication) -> Controls {
         guard AXIsProcessTrusted() else { return Controls(window: nil, reason: .permission) }
         guard let app, let bundle = app.bundleIdentifier?.lowercased(),
@@ -62,57 +106,46 @@ struct Controls {
         AXUIElementSetMessagingTimeout(root, 0.15)
         guard let focused = attribute(root, "AXFocusedWindow"), CFGetTypeID(focused) == AXUIElementGetTypeID() else { return Controls(window: nil, reason: .noFocusedWindow) }
         let window = focused as! AXUIElement
-        guard let origin = position(window) else { return Controls(window: window, reason: .noGeometry) }
-        var found: [(CGPoint, NavigationItem, AXUIElement)] = []
-        var visited = 0
-        var limited = false
-        func visit(_ element: AXUIElement, depth: Int) {
-            guard !Task.isCancelled else { return }
-            guard depth < 30, visited < 350 else { limited = true; return }
-            visited += 1
-            if let p = position(element) {
-                let x = p.x - origin.x, y = p.y - origin.y
-                guard x < 420, y < 520, x < 55 || y < 45 else { return }
-                let role = attribute(element, "AXRole") as? String
-                let tab = !codex && role == "AXRadioButton" && y >= 0 && y < 45
-                let button = role == "AXButton" && x >= 0 && x < 50 && y >= 40
-                if tab || button {
-                    guard attribute(element, "AXEnabled") as? Bool != false else { return }
-                    for field in ["AXDescription", "AXTitle", "AXHelp"] {
-                        guard let label = attribute(element, field) as? String,
-                              let id = NavigationItem.identify(label, codex: codex),
-                              tab == ["chat", "code", "cowork"].contains(id) else { continue }
-                        let selected = (attribute(element, "AXARIACurrent") as? String) == "page" ||
-                            attribute(element, "AXSelected") as? Bool == true ||
-                            (tab && attribute(element, "AXValue") as? Int == 1)
-                        found.append((p, NavigationItem(id: id, label: label, selected: selected), element))
-                        break
-                    }
-                    return
-                }
-            }
-            for child in attribute(element, "AXChildren") as? [AXUIElement] ?? [] {
-                visit(child, depth: depth + 1)
-            }
-        }
-        visit(window, depth: 0)
+        guard let area = WindowFit.frame(of: window) else { return Controls(window: window, reason: .noGeometry) }
+        let controls = search(in: window)
+        // 窗口重排或刚切换时网页内容可能暂时取不到，与「没有可用按钮」分开。
+        guard !controls.isEmpty else { return Controls(window: window, reason: .scanLimit) }
         var result = Controls(window: window)
-        for (point, item, button) in found.sorted(by: { ($0.0.y, $0.0.x) < ($1.0.y, $1.0.x) }) {
+        result.app = bundle
+        var found: [(CGRect, NavigationItem, AXUIElement)] = []
+        for (element, role, frame) in controls {
+            guard !Task.isCancelled else { break }
+            let x = frame.minX - area.minX, y = frame.minY - area.minY
+            // 右侧面板也有同名按钮，只取左半边标题栏一行内的。
+            if result.sidebar == nil, role == "AXButton", frame.midY - area.minY < 50, frame.midX < area.midX,
+               let name = label(element, where: SidebarToggle.identify), attribute(element, "AXEnabled") as? Bool != false {
+                result.sidebar = SidebarToggle(label: name, frame: frame)
+                result.buttons[SidebarToggle.id] = element
+                continue
+            }
+            let tab = !codex && role == "AXRadioButton" && x < 420 && y >= 0 && y < 45
+            guard tab || (role == "AXButton" && x >= 0 && x < 50 && y >= 40 && y < 520),
+                  attribute(element, "AXEnabled") as? Bool != false,
+                  let name = label(element, where: { name in
+                      NavigationItem.identify(name, codex: codex).map { tab == ["chat", "code", "cowork"].contains($0) } == true
+                  }), let id = NavigationItem.identify(name, codex: codex) else { continue }
+            let selected = (attribute(element, "AXARIACurrent") as? String) == "page" ||
+                attribute(element, "AXSelected") as? Bool == true ||
+                (tab && attribute(element, "AXValue") as? Int == 1)
+            found.append((frame, NavigationItem(id: id, label: name, selected: selected), element))
+        }
+        for (frame, item, button) in found.sorted(by: { ($0.0.minY, $0.0.minX) < ($1.0.minY, $1.0.minX) }) {
             guard result.buttons[item.id] == nil else { continue }
             result.items.append(item)
             result.buttons[item.id] = button
-            var size = CGSize.zero
-            guard let value = attribute(button, "AXSize"), CFGetTypeID(value) == AXValueGetTypeID(),
-                  AXValueGetValue(value as! AXValue, .cgSize, &size) else { continue }
-            let frame = CGRect(origin: point, size: size)
             var labelX: CGFloat?
-            if !codex, size.width > 60, size.height >= 24,
+            if !codex, frame.width > 60, frame.height >= 24,
                let first = (attribute(button, "AXChildren") as? [AXUIElement])?.first {
                 labelX = position(first)?.x
             }
             result.iconFrames[item.id] = iconFrame(frame, labelX: labelX)
         }
-        if result.items.isEmpty { result.reason = limited ? .scanLimit : .noMatches }
+        if result.items.isEmpty { result.reason = .noMatches }
         return result
     }
 }
@@ -144,14 +177,12 @@ enum SelectionReply: Equatable {
         return .text(value)
     }
 
-    func message(id: Int) -> [String: Any] {
-        var reply: [String: Any] = ["t": "selection", "t0": id]
+    func message(id: Int) -> HostMessage {
         switch self {
-        case .text(let value): reply["kind"] = "text"; reply["msg"] = value
-        case .unavailable: reply["kind"] = "unavailable"
-        case .oversized: reply["kind"] = "oversized"
+        case .text(let value): .selection(requestID: id, result: "text", text: value)
+        case .unavailable: .selection(requestID: id, result: "unavailable", text: nil)
+        case .oversized: .selection(requestID: id, result: "oversized", text: nil)
         }
-        return reply
     }
 }
 
@@ -160,24 +191,36 @@ struct NavigationFeed {
     private var current: Controls?
     private var token: UUID?
     private(set) var deferredScan = false
+    private(set) var glyphs: [String: Data] = [:]
 
     mutating func suspend() {
         current = nil
         token = nil
+        glyphs = [:]
         deferredScan = false
     }
 
     func perform(_ press: NavigationPress, fresh: Controls, action: (AXUIElement) -> Bool) -> NavigationResult {
-        guard press.token == token, let current, current.matches(fresh),
-              let button = fresh.buttons[press.id] else { return .stale }
+        guard press.token == token, let current, let button = fresh.buttons[press.id] else { return .stale }
+        // 侧边栏按钮单独识别，其余导航本轮是否扫描完整不影响它。
+        guard press.id == SidebarToggle.id
+                ? current.window == fresh.window && current.sidebar?.label == fresh.sidebar?.label
+                : current.matches(fresh) else { return .stale }
         return action(button) ? .performed : .failed
     }
 
-    func unchanged(_ next: Controls) -> Bool {
-        current?.matches(next) == true && current?.iconFrames == next.iconFrames
+    /// 点按的是折叠后保留的按钮时，返回手机当时看到的状态。
+    func recalled(_ press: NavigationPress) -> Controls? {
+        guard press.token == token, let current, current.recalled,
+              current.items.contains(where: { $0.id == press.id }) else { return nil }
+        return current
     }
 
-    mutating func publish(_ next: Controls, force: Bool = false, glyphs: [String: Data] = [:]) -> NavigationSnapshot? {
+    func unchanged(_ next: Controls) -> Bool {
+        current?.matches(next) == true && current?.iconFrames == next.iconFrames && current?.sidebar == next.sidebar
+    }
+
+    mutating func publish(_ next: Controls, force: Bool = false, glyphs: [String: Data] = [:], screen: CGRect = .zero) -> NavigationSnapshot? {
         // 窗口重排时辅助功能树可能暂时不完整。仅保留一轮显示，点击始终用新扫描核对。
         if !force, !deferredScan, next.reason == .scanLimit, let current,
            !current.items.isEmpty, let window = current.window, window == next.window {
@@ -187,11 +230,94 @@ struct NavigationFeed {
         deferredScan = false
         guard force || !unchanged(next) else { return nil }
         current = next
+        self.glyphs = glyphs
         let nextToken = UUID()
         token = nextToken
         var items = next.items
         for index in items.indices { items[index].glyph = glyphs[items[index].id] }
-        return NavigationSnapshot(token: nextToken, items: items, reason: next.reason)
+        let sidebar = next.sidebar.flatMap { toggle in
+            toggle.frame.portion(of: screen).map { SidebarToggle(label: toggle.label, frame: $0) }
+        }
+        return NavigationSnapshot(token: nextToken, items: items, reason: next.reason, sidebar: sidebar)
+    }
+}
+
+enum TextFocus: Equatable, Sendable {
+    /// 焦点不在文本框中。
+    case none
+    /// 文本框露出窗口的部分及所属窗口，全局屏幕坐标。
+    case field(CGRect, window: CGRect?)
+}
+
+/// 只在焦点进入、离开文本框或文本框移动时通知手机。读取超时沿用上次结果，避免按钮闪烁。
+struct TextFocusFeed {
+    private var last: CGRect?
+
+    mutating func change(_ next: TextFocus?, in screen: CGRect, access: SharedWindowAccess) -> HostMessage? {
+        guard let next, !screen.isEmpty else { return nil }
+        var field: CGRect?
+        // 与导航和按键使用同一窗口授权。跨屏窗口属于未共享屏幕时，不发送它的焦点。
+        if case .field(let frame, let window) = next, access.contains({ window }) { field = frame.portion(of: screen) }
+        guard field != last else { return nil }
+        last = field
+        return .textFocus(field)
+    }
+}
+
+extension Controls {
+    /// 仅读取焦点的角色和位置，不读取内容。密码框也算文本框。应用未及时响应时返回 nil。
+    static func textFocus() -> TextFocus? {
+        guard AXIsProcessTrusted() else { return nil }
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return TextFocus.none }
+        let root = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(root, 0.15)
+        var focus: CFTypeRef?
+        let found = AXUIElementCopyAttributeValue(root, "AXFocusedUIElement" as CFString, &focus)
+        guard found != .cannotComplete else { return nil }
+        guard found == .success, let focus, CFGetTypeID(focus) == AXUIElementGetTypeID() else { return TextFocus.none }
+        let field = focus as! AXUIElement
+        AXUIElementSetMessagingTimeout(field, 0.15)
+        var role: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(field, "AXRole" as CFString, &role) != .cannotComplete else { return nil }
+        guard textRoles.contains(role as? String ?? ""), var frame = WindowFit.frame(of: field) else { return TextFocus.none }
+        // 终端的文本区包含全部回滚内容，远大于窗口，只取露出的部分。
+        var owner: CGRect?
+        if let window = attribute(field, "AXWindow"), CFGetTypeID(window) == AXUIElementGetTypeID(),
+           let visible = WindowFit.frame(of: window as! AXUIElement) {
+            owner = visible
+            frame = frame.intersection(visible)
+        }
+        return frame.isEmpty ? TextFocus.none : .field(frame, window: owner)
+    }
+
+    private static let textRoles: Set = ["AXTextField", "AXTextArea", "AXComboBox"]
+
+    /// 焦点在按钮、链接等控件上，或位于确认框、存储面板内，此时回车会执行默认操作。读不到焦点的应用按普通输入处理。
+    static func confirmsOnReturn(_ app: pid_t) -> Bool {
+        let root = AXUIElementCreateApplication(app)
+        AXUIElementSetMessagingTimeout(root, 0.15)
+        guard let focus = attribute(root, "AXFocusedUIElement"), CFGetTypeID(focus) == AXUIElementGetTypeID() else { return false }
+        let element = focus as! AXUIElement
+        AXUIElementSetMessagingTimeout(element, 0.15)
+        // 确认框内的文本框自身仍是文本框，要连同所属窗口和表单一起判断。
+        let owners = ["AXTopLevelUIElement", "AXWindow"].compactMap { key -> AXUIElement? in
+            guard let owner = attribute(element, key), CFGetTypeID(owner) == AXUIElementGetTypeID() else { return nil }
+            return (owner as! AXUIElement)
+        }
+        return confirms(([element] + owners).map {
+            (attribute($0, "AXRole") as? String, attribute($0, "AXSubrole") as? String)
+        })
+    }
+
+    /// 依次为焦点控件及其所属窗口的角色与子角色。
+    static func confirms(_ chain: [(role: String?, subrole: String?)]) -> Bool {
+        chain.contains { confirms(role: $0.role, subrole: $0.subrole) }
+    }
+
+    private static func confirms(role: String?, subrole: String?) -> Bool {
+        ["AXButton", "AXLink", "AXCheckBox", "AXRadioButton", "AXPopUpButton", "AXMenuButton", "AXMenuItem", "AXSheet"].contains(role ?? "") ||
+            ["AXDialog", "AXSystemDialog"].contains(subrole ?? "")
     }
 }
 
@@ -269,7 +395,7 @@ extension Controls {
         let field = focus as! AXUIElement
         AXUIElementSetMessagingTimeout(field, 0.15)
         guard let role = attribute(field, "AXRole") as? String,
-              ["AXTextField", "AXTextArea", "AXComboBox"].contains(role),
+              textRoles.contains(role),
               attribute(field, "AXSubrole") as? String != "AXSecureTextField",
               let range = attribute(field, "AXSelectedTextRange"), CFGetTypeID(range) == AXValueGetTypeID(),
               AXValueGetType(range as! AXValue) == .cfRange,

@@ -129,15 +129,8 @@ struct FittedWindow {
         set(CGSize(width: w, height: h), follow: event.kind == "follow", scale: scale)
     }
 
-    static func message(_ region: CGRect?, enabled: Bool) -> [String: Any] {
-        var update: [String: Any] = ["t": "windowRegion", "kind": enabled ? "active" : "off"]
-        if let region {
-            update["x"] = region.minX
-            update["y"] = region.minY
-            update["w"] = region.width
-            update["h"] = region.height
-        }
-        return update
+    static func message(_ region: CGRect?, enabled: Bool) -> HostMessage {
+        .windowRegion(.init(state: enabled ? "active" : "off", frame: region))
     }
 
     func set(_ size: CGSize?, follow: Bool = false, scale: WindowContentScale = .standard) {
@@ -250,7 +243,7 @@ extension WindowFit {
         return WindowFitGeometry(display: bounds, visible: WindowFitGeometry.global(screen.visibleFrame, primaryHeight: height))
     }
 
-    static func frame(of item: AXUIElement) -> CGRect? {
+    nonisolated static func frame(of item: AXUIElement) -> CGRect? {
         var p: CFTypeRef?, s: CFTypeRef?
         guard AXUIElementCopyAttributeValue(item, kAXPositionAttribute as CFString, &p) == .success,
               AXUIElementCopyAttributeValue(item, kAXSizeAttribute as CFString, &s) == .success,

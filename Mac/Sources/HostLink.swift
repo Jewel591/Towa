@@ -11,6 +11,8 @@ struct HostCredentials: Codable {
 
     struct ViewerDetails: Codable, Equatable {
         var model: String?
+        /// 机型代号，如 iPhone18,2。设备用新版连接过一次后才有。
+        var identifier: String?
         var pairedAt: Date?
         var lastSeen: Date?
     }
@@ -26,10 +28,11 @@ struct HostCredentials: Codable {
         details?[key] = ViewerDetails(pairedAt: date)
     }
 
-    mutating func connected(_ key: Data, model: String?, at date: Date) throws {
+    mutating func connected(_ key: Data, model: String?, identifier: String? = nil, at date: Date) throws {
         guard viewers.contains(key) else { throw LinkError.rejected }
         var detail = details?[key] ?? ViewerDetails()
-        if model == "iPhone" || model == "iPad" { detail.model = model }
+        if model == "iPhone" || model == "iPad" || model == "Mac" { detail.model = model }
+        if let identifier = DeviceModel.valid(identifier) { detail.identifier = identifier }
         detail.lastSeen = date
         if details == nil { details = [:] }
         details?[key] = detail
@@ -71,10 +74,26 @@ struct CredentialStore {
     }
 }
 
+/// 认证后的发送计数器只由本队列访问。控制、音频、画面和最后的结束通知按同一次序封装。
+private final class HostWriter: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "Towa.host.writer", qos: .userInteractive)
+    private var cipher: WireCipher
+
+    init(_ cipher: WireCipher) { self.cipher = cipher }
+
+    func enqueue(_ data: [Data], submit: @escaping @Sendable (Data?) -> Void) {
+        queue.async { [self] in
+            do { submit(DesktopSocket.framed(try data.map { try cipher.seal($0) })) }
+            catch { submit(nil) }
+        }
+    }
+}
+
 @MainActor final class HostLink {
     let socket: DesktopSocket
     private(set) var finalWrite: Task<Void, Never>?
     private var tx: WireCipher?
+    private var writer: HostWriter?
     private var rx: WireCipher?
     private(set) var viewer: Data?
     private(set) var version = DesktopVersions.original.maximum
@@ -107,16 +126,23 @@ struct CredentialStore {
         deadline?.cancel()
         do {
             let message: Data
-            if wasAuthorized, reason.endsAtMac {
-                // 旧版手机仍按 endedAtMac 结束，不会把未知原因当成网络故障。
-                message = try DesktopInput(t: "endedAtMac", kind: reason == .hostEnded ? nil : reason.rawValue).packet()
-            } else if wasAuthorized, reason == .captureDenied {
-                message = try DesktopInput(t: "captureDenied").packet()
+            if wasAuthorized, let notice = reason.notice {
+                message = try notice.packet()
             } else if !wasAuthorized, lifetime.stage == .pairing, reason.endsAtMac || reason == .pairingTimeout {
                 let type = reason.endsAtMac ? "pairingCancelled" : "pairingExpired"
                 message = try Data([0x31]) + JSONEncoder().encode(AuthPacket(t: type))
             } else {
                 socket.close()
+                return
+            }
+            if let writer {
+                finalWrite = Task { [socket] in
+                    let packet = await withCheckedContinuation { continuation in
+                        writer.enqueue([message]) { continuation.resume(returning: $0) }
+                    }
+                    guard let packet else { socket.close(); return }
+                    await Self.finish(packet, on: socket)
+                }
                 return
             }
             guard let sealed = try tx?.seal(message) else { socket.close(); return }
@@ -189,7 +215,7 @@ struct CredentialStore {
                       show: (String?) -> Void) async throws {
         expire(after: 8, reason: .handshakeTimeout)
         let credentials = try readCredentials(store)
-        var handshake = NoiseXX()
+        var handshake = NoiseXX(versions: MacDesktop.hostVersions)
         let first = try await socket.receive(limit: 34)
         try await socket.send(handshake.answer(first, identity: .init(rawRepresentation: credentials.secret)))
         let third = try await socket.receive(limit: 4096)
@@ -252,6 +278,9 @@ struct CredentialStore {
         try await auth(AuthPacket(t: "ok"))
         guard !closed else { throw LinkError.closed }
         deadline?.cancel()
+        guard let tx else { throw LinkError.closed }
+        writer = HostWriter(tx)
+        self.tx = nil
         authorized = true
         uplink.received(.authenticated, at: clock())
     }
@@ -293,34 +322,37 @@ struct CredentialStore {
     /// `timing` 在本机网络栈确认后回报提交套接字与完成的时刻，供拆分 delivery。
     func publish(_ data: [Data], timing: (@Sendable (_ submitted: ContinuousClock.Instant, _ completed: ContinuousClock.Instant) -> Void)? = nil,
                  completion: @escaping @Sendable () -> Void = {}) {
-        guard authorized else { completion(); return }
-        do {
-            let sealed = try data.map { record -> Data in
-                guard let value = try tx?.seal(record) else { throw LinkError.closed }
-                return value
+        guard authorized, let writer else { completion(); return }
+        // 每条记录包含四字节长度与十六字节认证标签。
+        submittedBytes += data.reduce(0) { $0 + $1.count + 20 }
+        writer.enqueue(data) { [weak self, clock, socket] packet in
+            guard let packet else {
+                completion()
+                Task { @MainActor in self?.close(reason: .writeFailed) }
+                return
             }
-            let packet = DesktopSocket.framed(sealed)
-            submittedBytes += packet.count
             let submitted = timing == nil ? nil : clock()
-            let clock = self.clock
             socket.submit(packet) { [weak self] error in
                 if let timing, let submitted { timing(submitted, clock()) }
                 completion()
                 if error != nil { Task { @MainActor in self?.close(reason: .writeFailed) } }
             }
-        } catch { completion(); close(reason: .writeFailed) }
-    }
-
-    /// 缩略图逐张等待传输完成，避免慢链路上排队挤占桌面和输入。
-    func sendPreview(_ values: [String: Any]) async {
-        guard let body = try? JSONSerialization.data(withJSONObject: values) else { return }
-        await withCheckedContinuation { continuation in
-            publish([Data([0x10]) + body], completion: { continuation.resume() })
         }
     }
 
-    func control(_ values: [String: Any]) {
-        guard let body = try? JSONSerialization.data(withJSONObject: values) else { return }
+    /// 缩略图逐张等待传输完成，避免慢链路上排队挤占桌面和输入。
+    func sendPreview(_ message: HostMessage) async {
+        guard let packet = try? message.packet() else { return }
+        await withCheckedContinuation { continuation in
+            publish([packet], completion: { continuation.resume() })
+        }
+    }
+
+    func control(_ message: HostMessage) { control(record: message.record) }
+
+    /// 测试探针另带协议以外的字段时直接发送记录。
+    func control(record: some Encodable) {
+        guard let body = try? JSONEncoder().encode(record) else { return }
         publish([Data([0x10]) + body])
     }
 }

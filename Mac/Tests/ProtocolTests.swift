@@ -180,7 +180,7 @@ import ScreenCaptureKit
                 // #14 B02 撤销后的设备仍认识主机，但不能在配对完成前收发桌面消息。
                 if visit == .earlyHello || visit == .earlyKey {
                     host.publish([Data([1, 0, 0])])
-                    host.control(["t": "navigation", "msg": "test"])
+                    host.control(.navigation(kind: nil, payload: "test", requestID: nil))
                     let early = visit == .earlyHello ? DesktopInput(t: "hello", w: 1280) : DesktopInput.key(43)[0]
                     try await phone.send(tx.seal(early.packet()))
                     guard case .failure(LinkError.rejected) = await auth.result else {
@@ -251,7 +251,7 @@ import ScreenCaptureKit
             guard case .microphone(let received) = try await host.nextRecord() else { throw LinkError.malformed }
             #expect(received.micros == 1234 && received.opus == opus.opus)
             #expect(host.uplink.summary(at: .now).contains("lastUplink=microphone"))
-            host.control(["t": "pong", "t0": 42])
+            host.control(.pong(.init(sentAt: 42)))
             let pong = try JSONDecoder().decode(DesktopInput.self, from: rx.open(await phone.receive()).dropFirst())
             #expect(pong.t == "pong" && pong.t0 == 42)
             #expect(host.submittedBytes > 20 && host.receivedBytes > 40)
@@ -269,14 +269,15 @@ import ScreenCaptureKit
             }
             // #14 G09–G11 周期扫描不能占用输入所在的主线程。授权暂停前的刷新不得越过恢复快照。
             if visit == .trusted {
+                let memory = NavigationMemory()
                 let tools = Workspace(link: host, library: nil, scan: {
                     #expect(!Thread.isMainThread)
                     return Controls(window: nil, items: [NavigationItem(id: "home", label: "Home", selected: true)],
-                                    iconFrames: ["home": CGRect(x: 8, y: 48, width: 36, height: 36)])
+                                    iconFrames: ["home": CGRect(x: 8, y: 48, width: 36, height: 36)], app: "app")
                 }, glyphs: { frames in
                     #expect(frames["home"]?.width == 36)
                     return ["home": Data(repeating: 127, count: 48 * 48)]
-                }, onScreen: { _ in [:] }, allowed: { true }, record: { _ in },
+                }, memory: memory, onScreen: { _ in [:] }, allowed: { true }, record: { _ in },
                 moves: WindowMoves(geometry: { _ in nil }), refreshLayout: { Issue.record("导航扫描不应触发窗口适配") }, follow: { _ in })
                 let main = DesktopDisplay(id: 1, name: "Test", bounds: CGRect(x: 0, y: 0, width: 800, height: 600), scale: 1, main: true)
                 tools.windowAccess = SharedWindowAccess(inventory: DisplayCatalog(items: [main], selected: 1, generation: 1),
@@ -291,12 +292,18 @@ import ScreenCaptureKit
                 let snapshot = try JSONDecoder().decode(NavigationSnapshot.self, from: data)
                 #expect(snapshot.items.map(\.id) == ["home"] && snapshot.items.first?.selected == true)
                 #expect(snapshot.items.first?.glyphSide == 48)
-                host.control(["t": "pong", "t0": 43])
+                // #47 手机看到按钮后立即折叠侧边栏，不等下一次轮询也能保留。
+                await Task.yield()
+                let collapsed = Controls(window: nil, reason: .noMatches, sidebar: SidebarToggle(label: "Show sidebar", frame: .zero), app: "app")
+                let kept = memory.recall(collapsed)
+                #expect(kept.recalled && kept.items.map(\.id) == ["home"])
+                host.control(.pong(.init(sentAt: 43)))
                 let next = try JSONDecoder().decode(DesktopInput.self, from: rx.open(await phone.receive()).dropFirst())
                 #expect(next.t == "pong" && next.t0 == 43)
                 let old = NavigationPress(token: UUID(), id: "home")
                 let payload = String(decoding: try JSONEncoder().encode(old), as: UTF8.self)
-                await tools.perform(DesktopInput(t: "navigation", kind: "press", msg: payload, t0: 44))
+                let press = DesktopInput(t: "navigation", kind: "press", msg: payload, t0: 44)
+                await tools.perform(ViewerMessage(press), record: press)
                 let receipt = try JSONDecoder().decode(DesktopInput.self, from: rx.open(await phone.receive()).dropFirst())
                 #expect(receipt.t == "navigation" && receipt.kind == "stale" && receipt.t0 == 44)
                 let refreshed = try JSONDecoder().decode(DesktopInput.self, from: rx.open(await phone.receive()).dropFirst())
@@ -370,8 +377,8 @@ import ScreenCaptureKit
         let frames = try packets.compactMap { try decoder.consume($0) }
         #expect(frames.count == 1)
         #expect(frames.first?.size == expected)
-        #expect(encoder.settings["w"] as? Int == mode.width)
-        #expect(encoder.settings["h"] as? Int == mode.height)
+        #expect(encoder.settings.width == Double(mode.width))
+        #expect(encoder.settings.height == Double(mode.height))
         withExtendedLifetime(encoder) {}
     }
 }
@@ -701,6 +708,11 @@ extension ProtocolTests {
             return phone
         }
 
+        // #76 等待管理员密码以更换音频驱动时不接入会话，否则随后重启音频会打断它。
+        service.refusesConnections = true
+        await #expect(throws: (any Error).self) { try await login(owner) }
+        #expect(!service.busy)
+        service.refusesConnections = false
         let original = try await login(owner)
         defer { original.close() }
         // #14 C10 已配对设备能区分占用和断网，陌生设备不能探测会话或触发新配对。
@@ -791,16 +803,16 @@ extension ProtocolTests {
     @Test func measuredFrameRatesSeparateCaptureAndEncode() {
         var load = VideoWorkload()
         load.captured()
-        #expect(load.pong(1, at: 100_000)["captureFPS"] == nil)
+        #expect(load.pong(1, at: 100_000).captureFPS == nil)
         for _ in 0..<30 { load.captured() }
         for n in 0..<25 { load.encoded(at: 100_000 + n * 20_000) }
         let active = load.pong(2, at: 600_000)
-        #expect(active["captureFPS"] as? Double == 60 && active["encodeFPS"] as? Double == 50)
+        #expect(active.captureFPS == 60 && active.encodeFPS == 50)
         load.encoded(at: 1_400_000)
         let repair = load.pong(3, at: 1_600_000)
-        #expect(repair["captureFPS"] as? Double == 0 && repair["encodeFPS"] as? Double == 1)
+        #expect(repair.captureFPS == 0 && repair.encodeFPS == 1)
         load.resetRates()
-        #expect(load.pong(4, at: 7_500_000)["encodeFPS"] == nil)
+        #expect(load.pong(4, at: 7_500_000).encodeFPS == nil)
         #expect(load.capturedFrames == 31 && load.encodedFrames == 26)
     }
 
@@ -808,21 +820,71 @@ extension ProtocolTests {
     @Test func heartbeatMeasuresStalledWritesAndIndependentEncodeIntervals() throws {
         var load = VideoWorkload()
         load.begin(at: 0)
-        #expect(load.pong(1, at: 130_000)["encodeMS"] as? Int == 130)
+        #expect(load.pong(1, at: 130_000).encodeMS == 130)
         load.encoded(at: 150_000)
         load.supersede()
         let stalled = load.pong(2, at: 450_000)
-        #expect(stalled["t0"] as? Int == 2 && stalled["replaced"] as? Int == 1)
-        #expect(stalled["encodeMS"] as? Int == 150 && stalled["writeMS"] as? Int == 300)
+        #expect(stalled.sentAt == 2 && stalled.replaced == 1)
+        #expect(stalled.encodeMS == 150 && stalled.writeMS == 300)
         load.written(at: 550_000)
         load.begin(at: 560_000)
         load.encoded(at: 580_000)
         load.written(at: 600_000)
         let completed = load.pong(3, at: 610_000)
-        #expect(completed["writeMS"] as? Int == 210 && completed["encodeMS"] as? Int == 20)
+        #expect(completed.writeMS == 210 && completed.encodeMS == 20)
         let idle = load.pong(4, at: 1_000_000)
-        #expect(idle["writeMS"] as? Int == 0 && idle["encodeMS"] as? Int == 0)
-        #expect(idle["replaced"] as? Int == 0)
+        #expect(idle.writeMS == 0 && idle.encodeMS == 0)
+        #expect(idle.replaced == 0)
+    }
+
+    // 适配窗口时只采集该窗口，按原生 2 倍输出，超出编码上限时等比缩小。
+    @Test func windowCropSamplesAtNativeRetina() {
+        #expect(CaptureCrop.pixels(for: CGSize(width: 700, height: 1120)) == CGSize(width: 1400, height: 2240))
+        #expect(CaptureCrop.pixels(for: CGSize(width: 2560, height: 1440)) == CGSize(width: 3840, height: 2160))
+        let display = CGSize(width: 2560, height: 1440)
+        let region = CGRect(x: 930.0 / 2560, y: 18.0 / 1440, width: 700.0 / 2560, height: 1120.0 / 1440)
+        #expect(CaptureCrop.rect(region, in: display) == CGRect(x: 930, y: 18, width: 700, height: 1120))
+        let edge = CGRect(x: 0.9, y: 0.5, width: 0.1000001, height: 0.5000001)
+        #expect(CaptureCrop.rect(edge, in: display).maxX <= display.width)
+        #expect(CaptureCrop.rect(edge, in: display).maxY <= display.height)
+        // 声明的范围与采集范围一致：裁剪时是窗口，新采集流开始时是整块屏幕。
+        let window = CaptureCrop.source(CGRect(x: 930, y: 18, width: 700, height: 1120), display: display,
+                                        pixels: CGSize(width: 1400, height: 2240))
+        #expect(window.frame == region && window.display == display && window.pixels == CGSize(width: 1400, height: 2240))
+        #expect(CaptureCrop.source(nil, display: display, pixels: CGSize(width: 2240, height: 1260)).frame
+                == CGRect(x: 0, y: 0, width: 1, height: 1))
+    }
+
+    // 采集范围改变后帧尺寸随之改变。编码器按新尺寸重建会话，以关键帧开始，降档状态保持不变。
+    @Test func encoderFollowsCroppedFrameSize() async throws {
+        let mode = VideoMode(source: CGSize(width: 640, height: 400), request: DesktopInput(t: "hello", w: 640))
+        let (stream, sink) = AsyncStream<Bool>.makeStream()
+        let encoder = try HEVCEncoder(mode: mode, output: { packets, done in
+            let key = packets.last?[1] == 1
+            done()
+            sink.yield(key)
+        }, fail: { sink.finish() })
+        let timeout = Task { try await Task.sleep(for: .seconds(10)); sink.finish() }
+        defer { timeout.cancel(); encoder.stop(); sink.finish() }
+        func image(_ width: Int, _ height: Int) throws -> CVPixelBuffer {
+            var buffer: CVPixelBuffer?
+            try #require(CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+                [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &buffer) == kCVReturnSuccess)
+            return try #require(buffer)
+        }
+        var iterator = stream.makeAsyncIterator()
+        let full = try image(mode.width, mode.height)
+        let cropped = try image(320, 512)
+        var keys: [Bool] = []
+        for (index, frame) in [full, full, cropped, cropped].enumerated() {
+            if index == 2 { #expect(encoder.reduce(true)) }
+            encoder.encode(frame, time: CMTime(value: Int64(index), timescale: Int32(mode.fps)))
+            keys.append(try #require(await iterator.next()))
+        }
+        #expect(keys == [true, false, true, false])
+        #expect(encoder.size.width == 320 && encoder.size.height == 512)
+        #expect(encoder.settings.width == 320 && encoder.settings.height == 512)
+        #expect(encoder.settings.kbps == mode.kbps / 2)
     }
 
     // #14 E07 连续滚动跨过两秒时避免无请求的全帧突发，主动恢复仍须立即获得独立画面。
@@ -847,7 +909,7 @@ extension ProtocolTests {
             if index == mode.fps || index == 2 * mode.fps {
                 let reduced = index == mode.fps
                 #expect(encoder.reduce(reduced))
-                #expect(encoder.settings["kbps"] as? Int == (reduced ? mode.kbps / 2 : mode.kbps))
+                #expect(encoder.settings.kbps == (reduced ? mode.kbps / 2 : mode.kbps))
             }
             if index == repair { encoder.requestKeyframe() }
             encoder.encode(image, time: CMTime(value: Int64(index), timescale: Int32(mode.fps)))
@@ -884,8 +946,8 @@ extension ProtocolTests {
         let queued = packet.withUnsafeBytes { UInt64(bigEndian: $0.loadUnaligned(fromByteOffset: 2, as: UInt64.self)) }
         let encoded = packet.withUnsafeBytes { UInt64(bigEndian: $0.loadUnaligned(fromByteOffset: 10, as: UInt64.self)) }
         #expect(queued > 0 && encoded > queued)
-        #expect(encoder.pong(10)["replaced"] as? Int == 1)
-        #expect(encoder.pong(11)["replaced"] as? Int == 0)
+        #expect(encoder.pong(10).replaced == 1)
+        #expect(encoder.pong(11).replaced == 0)
         first.1()
         let next = await iterator.next()
         let repair = try #require(next)
@@ -979,9 +1041,9 @@ extension ProtocolTests {
         #expect(attempts == [true, false])
         #expect(encoder.profile == .system)
         #expect(encoder.reduce(true))
-        #expect(encoder.settings["kbps"] as? Int == mode.kbps / 2)
+        #expect(encoder.settings.kbps == mode.kbps / 2)
         #expect(encoder.reduce(false))
-        #expect(encoder.settings["kbps"] as? Int == mode.kbps)
+        #expect(encoder.settings.kbps == mode.kbps)
     }
 
     @Test func textPriorityLimitsMotionAndReportsEncoderRate() throws {
@@ -993,11 +1055,11 @@ extension ProtocolTests {
         let reading = VideoMode(source: source, request: request)
         #expect(reading.fps == 30 && reading.width == normal.width && reading.height == normal.height)
         let encoder = try HEVCEncoder(mode: reading, output: { _, done in done() }, fail: {})
-        #expect(encoder.settings["kbps"] as? Int == 12000)
+        #expect(encoder.settings.kbps == 12000)
         #expect(encoder.reduce(true))
-        #expect(encoder.settings["kbps"] as? Int == 6000)
+        #expect(encoder.settings.kbps == 6000)
         #expect(encoder.reduce(false))
-        #expect(encoder.settings["kbps"] as? Int == 12000)
+        #expect(encoder.settings.kbps == 12000)
         request.fps = 15
         #expect(VideoMode(source: source, request: request).fps == 15)
     }
@@ -1154,15 +1216,15 @@ extension ProtocolTests {
 
     @Test func interruptionIsNotACapturedFrame() {
         var work = VideoWorkload()
-        #expect(work.pong(0, at: 0)["captureState"] == nil)
+        #expect(work.pong(0, at: 0).captureState == nil)
         work.captured()
-        #expect(work.pong(1, at: 1_000_000)["captureState"] as? String == "available")
+        #expect(work.pong(1, at: 1_000_000).captureState == "available")
         work.interrupted(.blank)
         let blank = work.pong(2, at: 2_000_000)
-        #expect(blank["captureState"] as? String == "blank")
-        #expect(blank["captureFPS"] as? Double == 0)
+        #expect(blank.captureState == "blank")
+        #expect(blank.captureFPS == 0)
         work.captured()
-        #expect(work.pong(3, at: 3_000_000)["captureState"] as? String == "available")
+        #expect(work.pong(3, at: 3_000_000).captureState == "available")
     }
 }
 
@@ -1265,9 +1327,9 @@ extension ProtocolTests {
             return session
         }, output: { _, done in done() }, fail: {})
         #expect(encoder.step(down: true, received: 860))
-        #expect(encoder.settings["kbps"] as? Int == 516)
-        #expect(encoder.settings["fps"] as? Int == 30)
-        #expect(encoder.settings["depth"] as? Int == 5)
+        #expect(encoder.settings.kbps == 516)
+        #expect(encoder.settings.fps == 30)
+        #expect(encoder.settings.depth == 5)
         #expect(encoder.limited)
         if encoder.profile == .immediate, let session {
             var value: CFTypeRef?
@@ -1278,12 +1340,12 @@ extension ProtocolTests {
             #expect((value as? [NSNumber] ?? []).map(\.intValue) == [516_000 / 8, 1])
         }
         #expect(encoder.step(down: false, received: 900))
-        #expect(encoder.settings["kbps"] as? Int == 1032)
-        #expect(encoder.settings["fps"] as? Int == 60)
-        #expect(encoder.settings["depth"] as? Int == 4)
+        #expect(encoder.settings.kbps == 1032)
+        #expect(encoder.settings.fps == 60)
+        #expect(encoder.settings.depth == 4)
         // 旧版手机的 full 一次回到建流码率。
         #expect(encoder.reduce(false))
-        #expect(encoder.settings["kbps"] as? Int == 12000 && !encoder.limited && encoder.settings["depth"] as? Int == 0)
+        #expect(encoder.settings.kbps == 12000 && !encoder.limited && encoder.settings.depth == 0)
     }
 
     // 降帧只能推迟，滚动停下时最后一帧必须补发，否则手机停在旧画面。
@@ -1299,7 +1361,7 @@ extension ProtocolTests {
             done()
         }, fail: {})
         #expect(encoder.step(down: true, received: 500))
-        #expect(encoder.settings["fps"] as? Int == 15)
+        #expect(encoder.settings.fps == 15)
         var image: CVPixelBuffer?
         CVPixelBufferCreate(nil, mode.width, mode.height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
                             [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &image)
@@ -1354,7 +1416,7 @@ extension ProtocolTests {
         }, fail: { failed.withLock { $0 = true } })
         // 540 kbps 为 30 帧档，回升一级到 1080 kbps 即退出降帧。
         #expect(encoder.step(down: true, received: 900))
-        #expect(encoder.settings["fps"] as? Int == 30)
+        #expect(encoder.settings.fps == 30)
         var image: CVPixelBuffer?
         CVPixelBufferCreate(nil, mode.width, mode.height, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
                             [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary, &image)
@@ -1365,7 +1427,7 @@ extension ProtocolTests {
             encoder.encode(source, time: CMTime(value: Int64(index), timescale: 60))
         }
         #expect(encoder.step(down: false, received: nil))
-        #expect(encoder.settings["fps"] as? Int == 60)
+        #expect(encoder.settings.fps == 60)
         clock.withLock { $0 = 1_020_000 }
         encoder.encode(source, time: CMTime(value: 2, timescale: 60))
         try await Task.sleep(for: .milliseconds(300))
@@ -1387,9 +1449,9 @@ extension ProtocolTests {
     /// 按手机行为回升：主机回报几级就发几次 full，返回每次之后的目标码率。
     private func recover(_ encoder: HEVCEncoder) -> [Int] {
         var path: [Int] = []
-        for _ in 0..<(encoder.settings["depth"] as? Int ?? 0) {
+        for _ in 0..<(encoder.settings.depth ?? 0) {
             _ = encoder.step(down: false, received: 0)
-            path.append(encoder.settings["kbps"] as? Int ?? 0)
+            path.append(encoder.settings.kbps ?? 0)
         }
         return path
     }
@@ -1397,10 +1459,10 @@ extension ProtocolTests {
     @Test func singleLargeDropReturnsToStreamTargetWhenPhoneRecovers() throws {
         let encoder = try ladderEncoder()
         _ = encoder.step(down: true, received: 1000)
-        #expect(encoder.settings["kbps"] as? Int == 600 && encoder.limited)
+        #expect(encoder.settings.kbps == 600 && encoder.limited)
         // 逐级翻倍试探，最后一次 full 回到建流目标，此前始终保持限制。
         #expect(recover(encoder) == [1200, 2400, 4800, 9600, 12000])
-        #expect(encoder.settings["fps"] as? Int == 60 && encoder.settings["depth"] as? Int == 0)
+        #expect(encoder.settings.fps == 60 && encoder.settings.depth == 0)
         #expect(!encoder.limited)
     }
 
@@ -1410,8 +1472,8 @@ extension ProtocolTests {
         var depths: [Int?] = []
         for _ in 0..<5 {
             _ = encoder.step(down: true, received: 300, age: 400)
-            levels.append(encoder.settings["kbps"] as? Int)
-            depths.append(encoder.settings["depth"] as? Int)
+            levels.append(encoder.settings.kbps)
+            depths.append(encoder.settings.depth)
         }
         // 第一次已到下限；其后的 low 不加级，回报级数不变，手机据此不会多算。
         #expect(levels == [250, 250, 250, 250, 250])
@@ -1425,7 +1487,7 @@ extension ProtocolTests {
         var down: [Int] = []
         for received in [1800, 900, 500] {
             _ = encoder.step(down: true, received: received)
-            down.append(encoder.settings["kbps"] as? Int ?? 0)
+            down.append(encoder.settings.kbps ?? 0)
         }
         #expect(down == [1080, 540, 300])
         #expect(recover(encoder) == [540, 1080, 2160, 4320, 8640, 12000])

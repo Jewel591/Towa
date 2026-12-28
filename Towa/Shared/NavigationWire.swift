@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 // Mac 主机和手机共用此文件。只允许导航按钮，不传窗口标题或正文。
@@ -8,6 +9,11 @@ nonisolated struct NavigationItem: Codable, Equatable, Identifiable, Sendable {
 
     // 只传正方形的单通道透明度，来源为本次共享画面中的按钮。
     var glyph: Data?
+
+    // Claude 会把 Beta 标记并入按钮名称，手机上只显示名称本身。
+    var title: String {
+        label.lowercased().hasSuffix(" beta") ? String(label.dropLast(5)) : label
+    }
 
     var glyphSide: Int? {
         guard let glyph, (16 * 16...80 * 80).contains(glyph.count) else { return nil }
@@ -43,6 +49,30 @@ nonisolated struct NavigationItem: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+/// Claude 或 Codex 窗口标题栏中展开或折叠侧边栏的按钮。旧版手机忽略此字段。
+nonisolated struct SidebarToggle: Codable, Equatable, Sendable {
+    static let id = "sidebar"
+    let label: String
+    /// 主机内为全局屏幕坐标，发给手机时换算为占屏幕的比例。
+    let frame: CGRect
+
+    static func identify(_ label: String) -> Bool {
+        let name = label.lowercased()
+        return ["sidebar", "侧边栏", "側邊欄", "サイドバー", "사이드바", "seitenleiste", "barra lateral", "barre latérale"]
+            .contains { name.contains($0) }
+    }
+}
+
+nonisolated extension CGRect {
+    /// 露在屏幕内的部分占屏幕的比例，完全在屏幕外时为 nil。
+    func portion(of screen: CGRect) -> CGRect? {
+        let shown = intersection(screen)
+        guard !screen.isEmpty, !shown.isEmpty else { return nil }
+        return CGRect(x: (shown.minX - screen.minX) / screen.width, y: (shown.minY - screen.minY) / screen.height,
+                      width: shown.width / screen.width, height: shown.height / screen.height)
+    }
+}
+
 nonisolated enum NavigationEmptyReason: String, Codable, Sendable {
     case permission, unsupportedApp, noFocusedWindow, noGeometry, scanLimit, noMatches
 }
@@ -56,6 +86,7 @@ nonisolated struct NavigationSnapshot: Codable, Equatable, Sendable {
     let token: UUID
     let items: [NavigationItem]
     var reason: NavigationEmptyReason?
+    var sidebar: SidebarToggle?
     func fitsLeft(height: CGFloat) -> Bool {
         // 侧栏已有七个固定入口，中段需要为摄像头留出空间。
         height >= CGFloat(7 + items.count) * 44 + 160

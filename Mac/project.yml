@@ -7,11 +7,12 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
+    SWIFT_OBJC_BRIDGING_HEADER: Sources/DisplayProvider.h
     CODE_SIGN_STYLE: Automatic
     GENERATE_INFOPLIST_FILE: YES
     ENABLE_HARDENED_RUNTIME: YES
-    MARKETING_VERSION: "0.1"
-    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: "0.3"
+    CURRENT_PROJECT_VERSION: 3
     SWIFT_STRICT_CONCURRENCY: complete
     SWIFT_EMIT_LOC_STRINGS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -56,15 +57,9 @@ targets:
     platform: macOS
     sources: &sources
       - Sources
-      - ../Towa/Features/Desktop/NavigationWire.swift
-      - ../Towa/Features/Desktop/Pairing.swift
-      - ../Towa/Features/Desktop/SecureLink.swift
-      - ../Towa/Features/Desktop/DesktopInput.swift
-      - ../Towa/Features/Desktop/DesktopSound.swift
-      - ../Towa/Features/Desktop/DesktopDisplays.swift
-      - ../Towa/Features/Desktop/DirectAddress.swift
-      - ../Towa/Features/Desktop/MicrophoneCodec.swift
-      - ../Towa/Features/Desktop/ProcessResources.swift
+      - ../Towa/Shared
+      - ../Towa/Features/Desktop/DesktopSession.swift
+      - ../Towa/Features/Desktop/DesktopVideo.swift
     info:
       path: Info.plist
       properties:
@@ -74,7 +69,7 @@ targets:
         CFBundleDisplayName: Towa Community
         DriverSigningTeam: "$(DEVELOPMENT_TEAM)"
         NSBonjourServices: ["_towa._tcp"]
-        NSLocalNetworkUsageDescription: Allow your iPhone or iPad to find and connect to this Mac.
+        NSLocalNetworkUsageDescription: Find other Macs and let your devices connect to this Mac.
         LSApplicationCategoryType: public.app-category.productivity
         NSHighResolutionCapable: true
     settings:
@@ -89,16 +84,10 @@ targets:
       - Tests
       - path: Sources
         excludes: ["App.swift", "*.lproj", "*.xcassets"]
-      - ../Towa/Features/Desktop/NavigationWire.swift
-      - ../Towa/Features/Desktop/Pairing.swift
-      - ../Towa/Features/Desktop/SecureLink.swift
-      - ../Towa/Features/Desktop/DesktopInput.swift
-      - ../Towa/Features/Desktop/DesktopSound.swift
-      - ../Towa/Features/Desktop/DesktopDisplays.swift
-      - ../Towa/Features/Desktop/DirectAddress.swift
-      - ../Towa/Features/Desktop/MicrophoneCodec.swift
-      - ../Towa/Features/Desktop/ProcessResources.swift
+      - ../Towa/Shared
+      - ../Towa/Features/Desktop/DesktopSession.swift
       - ../Towa/Features/Desktop/DesktopVideo.swift
+      - ../TowaTests/WireSamples.swift
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: org.towa.community.Mac.Tests
 schemes:

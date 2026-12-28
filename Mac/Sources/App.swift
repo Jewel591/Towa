@@ -1,4 +1,5 @@
 import AppKit
+import Network
 import IOKit
 import ApplicationServices
 import SwiftUI
@@ -25,7 +26,9 @@ import ServiceManagement
 
     private let host: HostService
     private let shortcut: StopShortcut
-    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 480),
+    private var wallpaperRead: Task<Void, Never>?
+    private var loginRead: Task<Void, Never>?
+    private let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 620),
         styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
     private let panel = HostPanelModel()
     private lazy var settingsTabs = SettingsTabs(model: panel, actions: actions())
@@ -41,6 +44,9 @@ import ServiceManagement
         return window
     }()
     private let confirmation = Confirmation()
+    private let help = HelpLinks(info: Bundle.main.infoDictionary ?? [:],
+                                 language: Bundle.main.preferredLocalizations.first,
+                                 system: ProcessInfo.processInfo.operatingSystemVersion)
     private var lastPairingWindow: PairingWindow?
     private let tray = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let trayStatus = NSMenuItem()
@@ -50,7 +56,28 @@ import ServiceManagement
     private let fileToggle = NSMenuItem()
     private let fileEnd = NSMenuItem()
     private let maintenance: HostMaintenance
-    private var changingDriver = false
+    /// 更换驱动会重启系统音频，期间不接受新的连接。
+    private var changingDriver = false { didSet { host.refusesConnections = changingDriver } }
+    private let unfinished = UnfinishedCalls()
+    private var quitting = false
+    private var viewer: DesktopWindowController?
+    private var desktop: TowaDisplay?
+    // 虚拟屏与观看端不同步。为 60 Hz 观看端提供更新的采样，减小错过一帧时的等待。
+    private static let desktopRefresh: UInt = 120
+    // 系统没有公开这个显示器接口。以后的系统移除它时不声明这项能力，观看端直接使用主屏。
+    private static let offersDesktop = NSClassFromString("CGVirtualDisplay") != nil
+    private var desktopRelease: Task<Void, Never>?
+    private var desktopMirror: DesktopMirror?
+    private var readyDisplayID: UInt32? {
+        guard let id = desktop?.displayID,
+              NSScreen.screens.contains(where: {
+                  ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == id
+                      && $0.backingScaleFactor == 2
+              }),
+              let mode = CGDisplayCopyDisplayMode(id), mode.pixelWidth == 5120, mode.pixelHeight == 2880,
+              mode.width == 2560, mode.height == 1440, abs(mode.refreshRate - Double(Self.desktopRefresh)) < 0.1 else { return nil }
+        return id
+    }
     private let availability: HostAvailability
     private let preferences: UserDefaults
 
@@ -78,7 +105,8 @@ import ServiceManagement
         let service = HostService(store: .keychain(), activity: .local(), input: input, name: Host.current().localizedName ?? "Towa Mac",
                                   model: Self.advertisedModel(),
                                   now: Date.init, captureAllowed: CGPreflightScreenCaptureAccess, trusted: { AXIsProcessTrusted() }, pin: { String(format: "%06d", Int.random(in: 0...999999)) },
-                                  device: MicrophoneDevice.discover, selection: Controls.selectedText, navigationScan: { Controls.scan() },
+                                  device: MicrophoneDevice.discover, selection: Controls.selectedText, navigationScan: { Controls.scan() }, navigationMemory: .local(.standard),
+                                  textFocus: { Controls.textFocus() },
                                   caretTarget: Controls.caretTarget, focused: { WindowFit.frontWindow(onScreen: PreviewBinding.onScreen) },
                                   geometry: WindowFit.screenGeometry,
                                   resources: ProcessResources.current, library: .local(), usage: .local, phoneVoice: .local, outputDevice: SoundRoute.Output.current,
@@ -90,6 +118,31 @@ import ServiceManagement
             service.stop()
         })
         let controller = TowaHost(host: service, preferences: .standard, shortcut: shortcut, availability: availability, maintenance: .local())
+        service.cableInterfaces = { await CablePath.current() }
+        service.offersDesktop = offersDesktop
+        service.desktopID = { [weak controller] in controller?.readyDisplayID }
+        service.prepareDesktop = { [weak controller] in await controller?.prepareDesktop() }
+        service.releaseDesktop = { [weak controller] in controller?.releaseDesktop() }
+        service.reclaimDesktop = { [weak controller] in await controller?.reclaimDesktop() ?? false }
+        service.wallpaper = { await Wallpaper.current([$0])[$0].flatMap(Wallpaper.encode) }
+        if let device = MTLCreateSystemDefaultDevice(), let surface = DesktopSurface(device: device) {
+            let discovery = MacDiscovery(interfaces: { await CablePath.current() }, makeBrowser: {
+                NWBrowser(for: .bonjourWithTXTRecord(type: "_towa._tcp", domain: "local."), using: .tcp)
+            })
+            let viewer = DesktopWindowController(discovery: discovery, surface: surface, speaker: DesktopSpeaker(),
+                preferences: .standard, own: { [weak service] in
+                    guard let service, service.sharing else { return nil }
+                    return service.name
+                }, socket: { DesktopSocket($0.endpoint, interface: $0.interface) },
+                addresses: DirectBook(read: { UserDefaults.standard.data(forKey: "viewer.addresses") },
+                                      write: { UserDefaults.standard.set($0, forKey: "viewer.addresses") }),
+                pairings: { try await HostIdentity.loadPairings() })
+            controller.viewer = viewer
+            viewer.changed = { [weak controller] in controller?.refresh() }
+            viewer.returned = { [weak controller] in controller?.openWindow() }
+            service.isViewing = { [weak viewer] in viewer?.busy == true }
+            service.viewerAdmission = { [weak viewer] in viewer?.yieldHiddenViewer() == true }
+        }
         app.delegate = controller
         withExtendedLifetime((controller, instance)) { app.run() }
     }
@@ -125,6 +178,7 @@ import ServiceManagement
             item.action = #selector(disconnect)
             item.title = String(localized: "Disconnect")
         }
+        menu.addItem(withTitle: String(localized: "Connect to Mac…"), action: #selector(openViewer), keyEquivalent: "").target = self
         menu.addItem(trayToggle)
         menu.addItem(trayEnd)
         menu.addItem(.separator())
@@ -135,10 +189,25 @@ import ServiceManagement
         tray.menu = menu
 
         window.title = "Towa"
+        // 标题栏与内容融为一体：不显示标题文字和分隔线，标题仍供窗口菜单与辅助功能使用。
+        window.styleMask.insert(.fullSizeContentView)
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        // 设置入口在工具栏右侧，与系统 App 一致。工具栏只有这一个按钮，不显示标题，也不提供自定义。
+        let toolbar = NSToolbar(identifier: "TowaStatus")
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization = false
+        window.toolbar = toolbar
+        window.toolbarStyle = .unified
         window.isReleasedWhenClosed = false
         window.delegate = self
-        window.contentMinSize = NSSize(width: 420, height: 460)
-        window.contentView = NSHostingView(rootView: HostPanel(model: panel, actions: actions()))
+        window.contentMinSize = NSSize(width: 420, height: 500)
+        // 主窗口的位置只在旧版运行后才会保存，须在下方设置保存名之前读取。0.2 版在 purpose 里记录选过的用途。
+        availability.firstLaunch(usedBefore: CGPreflightScreenCaptureAccess()
+            || ["NSWindow Frame TowaStatus", "purpose"].contains { preferences.object(forKey: $0) != nil })
+        window.contentView = NSHostingView(rootView: HostPanel(model: panel, viewer: viewer?.model, actions: actions()))
         // 主窗口改为紧凑布局后换了保存名，旧版较高的窗口尺寸不再沿用。
         window.setFrameAutosaveName("TowaStatus")
         if !window.setFrameUsingName("TowaStatus") { window.center() }
@@ -156,17 +225,28 @@ import ServiceManagement
         center.addObserver(self, selector: #selector(spaceChanged), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         refresh()
         openWindow()
+        // 开启键盘导航时，系统会把初始焦点给工具栏里的设置按钮，一打开窗口就带一圈焦点环。
+        // 初始焦点交还窗口本身，按 Tab 仍能移到设置按钮。
+        window.makeFirstResponder(nil)
         if availability.launch(authorized: CGPreflightScreenCaptureAccess()) { host.start() }
     }
 
     private func actions() -> HostPanelActions {
         HostPanelActions(
+            useMac: { [weak self] in self?.viewer?.start($0, on: self?.window.screen) },
+            pairAgain: { [weak self] in self?.viewer?.start($0, on: self?.window.screen, repairing: true) },
+            connectAddress: { [weak self] in self?.viewer?.start($0, account: $1, on: self?.window.screen) },
+            forgetAddress: { [weak self] in self?.viewer?.forget($0) },
+            refreshMacs: { [weak self] in self?.viewer?.refresh() },
+            showViewer: { [weak self] in self?.openViewer() },
+            stopViewing: { [weak self] in self?.viewer?.end() },
+            toggleSound: { [weak self] in self?.viewer?.toggleSound() },
             pairingMounted: { [weak self] id in
                 guard let self, self.panel.pairing?.id == id else { return }
                 self.observePairingWindow(mounted: true)
             },
             showSettings: { [unowned self] pane in showSettings(pane) },
-            toggleSharing: { [unowned self] in toggleSharing() },
+            setSharing: { [unowned self] in setSharing($0) },
             disconnect: { [unowned self] in disconnect() },
             screenPermission: { [unowned self] in screenPermission() },
             networkPermission: {
@@ -218,6 +298,10 @@ import ServiceManagement
         )
     }
 
+    @objc private func openHelp() { help.guide.map { _ = NSWorkspace.shared.open($0) } }
+    @objc private func reportProblem() { help.report.map { _ = NSWorkspace.shared.open($0) } }
+    @objc private func openPrivacy() { help.privacy.map { _ = NSWorkspace.shared.open($0) } }
+
     /// 标准的 Mac 菜单栏：App、文件、编辑、窗口、帮助。
     private func mainMenu() -> NSMenu {
         let main = NSMenu()
@@ -243,6 +327,8 @@ import ServiceManagement
             menu.addItem(withTitle: String(localized: "Quit Towa"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         }
         _ = add(String(localized: "File")) { menu in
+            menu.addItem(withTitle: String(localized: "Connect to Mac…"), action: #selector(openViewer), keyEquivalent: "k").target = self
+            menu.addItem(.separator())
             menu.addItem(fileToggle)
             menu.addItem(fileEnd)
             menu.addItem(.separator())
@@ -269,6 +355,16 @@ import ServiceManagement
             menu.addItem(withTitle: String(localized: "Bring All to Front"), action: #selector(NSApplication.arrangeInFront(_:)), keyEquivalent: "")
         }
         NSApp.helpMenu = add(String(localized: "Help")) { menu in
+            if help.guide != nil {
+                menu.addItem(withTitle: String(localized: "Towa Help"), action: #selector(openHelp), keyEquivalent: "?").target = self
+            }
+            if help.report != nil {
+                menu.addItem(withTitle: String(localized: "Report a Problem…"), action: #selector(reportProblem), keyEquivalent: "").target = self
+            }
+            if help.privacy != nil {
+                menu.addItem(withTitle: String(localized: "Privacy Policy"), action: #selector(openPrivacy), keyEquivalent: "").target = self
+            }
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
             menu.addItem(withTitle: String(localized: "Export Diagnostics…"), action: #selector(exportDiagnostics), keyEquivalent: "").target = self
         }
         return main
@@ -276,28 +372,106 @@ import ServiceManagement
 
     func applicationDidBecomeActive(_ notification: Notification) {
         checkAuthorization()
+        readLogin()
         observePairingWindow()
     }
 
     func applicationDidResignActive(_ notification: Notification) { observePairingWindow() }
-    @objc private func spaceChanged() { observePairingWindow() }
+    @objc private func spaceChanged() { observePairingWindow(); viewer?.visibility(); updateHeader() }
 
     private func checkAuthorization() {
         if availability.permissionChanged(authorized: host.checkCaptureAccess()) { host.start() }
         refresh()
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let pending = host.prepareToQuit() else { return .terminateNow }
+        viewer?.end(closing: true)
+        let ending = host.prepareToQuit(), calls = unfinished.settle()
+        guard ending != nil || calls != nil else { return .terminateNow }
+        quitting = true
         Task {
-            await pending.value
+            await ending?.value
+            await calls?.value
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
     }
 
-    func applicationWillTerminate(_ notification: Notification) { host.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        host.stop()
+        removeDesktop()
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openWindow()
+        if viewer?.busy == true { viewer?.open() } else { openWindow() }
+        return true
+    }
+
+    @objc private func openViewer() {
+        if viewer?.busy == true { viewer?.open() } else { openWindow() }
+    }
+
+    /// 只在列表可见时查找其他 Mac。
+    private func updateBrowsing() {
+        viewer?.setBrowsing(window.isVisible || window.isMiniaturized)
+    }
+
+    func windowWillClose(_ notification: Notification) { viewer?.setBrowsing(false) }
+
+    /// 有 Mac 请求 5K 画面时才创建显示器，并让主屏镜像它。平时不占用一块看不见的屏幕。
+    private func prepareDesktop() async -> UInt32? {
+        desktopRelease?.cancel()
+        desktopRelease = nil
+        if let id = readyDisplayID, PhysicalDisplays.primaryID() == id { return id }
+        removeDesktop()
+        guard Self.offersDesktop, let created = TowaDisplay.create(withRefresh: Self.desktopRefresh) else { return nil }
+        desktop = created
+        if await waitForDesktop(created, ready: { true }), let mirror = DesktopMirror(onto: created.displayID) {
+            desktopMirror = mirror
+            // 切换主屏后系统会重排屏幕，画面尺寸和主屏都确认后才开始共享。
+            if await waitForDesktop(created, ready: { PhysicalDisplays.primaryID() == created.displayID }) {
+                return created.displayID
+            }
+        }
+        if desktop === created { removeDesktop() }
+        return nil
+    }
+
+    private func waitForDesktop(_ created: TowaDisplay, ready: () -> Bool) async -> Bool {
+        for _ in 0..<50 {
+            guard desktop === created else { return false }
+            if readyDisplayID != nil && ready() { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return false
+    }
+
+    private func removeDesktop() {
+        desktopMirror?.restore()
+        desktopMirror = nil
+        desktop = nil
+    }
+
+    /// 断线后常会马上重连。立即收回会让系统来回移动窗口，因此保留一小段时间。
+    private func releaseDesktop() {
+        guard desktop != nil else { return }
+        desktopRelease?.cancel()
+        desktopRelease = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            self?.removeDesktop()
+            self?.desktopRelease = nil
+        }
+    }
+
+    /// 手机等会话直接使用原来的主屏。等系统切回后再返回，避免会话先拿到即将消失的屏幕。
+    private func reclaimDesktop() async -> Bool {
+        guard let id = desktop?.displayID else { return false }
+        desktopRelease?.cancel()
+        desktopRelease = nil
+        removeDesktop()
+        for _ in 0..<50 {
+            if desktop != nil { break }
+            if let main = PhysicalDisplays.primaryID(), main != id { break }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
         return true
     }
 
@@ -307,6 +481,8 @@ import ServiceManagement
         if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        updateScreen()
+        updateBrowsing()
     }
 
     @objc private func openSettingsWindow() { showSettings(nil) }
@@ -315,12 +491,13 @@ import ServiceManagement
     /// 设置窗口只有一个：已打开时前置，指定分页时切过去。关闭它只是收起，不影响共享。
     private func showSettings(_ pane: SettingsPane?) {
         if let pane { settingsTabs.show(pane) }
+        readLogin()
         settingsWindow.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
 
-    func windowDidChangeOcclusionState(_ notification: Notification) { observePairingWindow() }
-    func windowDidBecomeKey(_ notification: Notification) { observePairingWindow() }
+    func windowDidChangeOcclusionState(_ notification: Notification) { observePairingWindow(); updateHeader() }
+    func windowDidBecomeKey(_ notification: Notification) { observePairingWindow(); updateHeader() }
     func windowDidResignKey(_ notification: Notification) { observePairingWindow() }
     func windowDidMiniaturize(_ notification: Notification) { observePairingWindow() }
     func windowDidDeminiaturize(_ notification: Notification) { observePairingWindow() }
@@ -336,6 +513,7 @@ import ServiceManagement
     }
 
     @objc private func suspendHost(_ notification: Notification) {
+        if viewer?.busy == true { viewer?.end(returns: false) }
         availability.suspend(sleep: notification.name == NSWorkspace.willSleepNotification, sharing: host.sharing)
         host.stop()
     }
@@ -345,18 +523,29 @@ import ServiceManagement
                                authorized: CGPreflightScreenCaptureAccess()) { host.start() }
     }
 
-    private func setLogin(_ enabled: Bool) {
-        do {
-            switch SMAppService.mainApp.status {
-            case .enabled: if !enabled { try SMAppService.mainApp.unregister() }
-            case .requiresApproval: SMAppService.openSystemSettingsLoginItems()
-            default: if enabled { try SMAppService.mainApp.register() }
-            }
-        } catch {
-            let origin = settingsWindow
-            Task { await report(error, on: origin) }
+    /// 登录项只会在设置里或系统设置里改变，因此只在回到 Towa、打开设置和修改之后读取，不随共享状态反复查询。
+    private func readLogin() {
+        loginRead?.cancel()
+        loginRead = Task { [weak self, login = maintenance.login] in
+            guard let enabled = try? await login.enabled(), !Task.isCancelled else { return }
+            self?.panel.login = enabled
         }
-        refresh()
+    }
+
+    /// 开关先停在用户选的位置，系统处理完再以实际状态为准。
+    private func setLogin(_ enabled: Bool) {
+        let origin = settingsWindow
+        loginRead?.cancel()
+        panel.login = enabled
+        Task {
+            do {
+                if try await unfinished.run({ [maintenance] in try await maintenance.login.set(enabled) }) { SMAppService.openSystemSettingsLoginItems() }
+                readLogin()
+            } catch {
+                readLogin()
+                await report(error, on: origin)
+            }
+        }
     }
 
     /// 确认框附着在发起操作的窗口上。那个窗口已关闭或最小化时先把它拿到前面。
@@ -409,7 +598,7 @@ import ServiceManagement
                 changingDriver = true
                 refresh()
                 do {
-                    try maintenance.change(action)
+                    try await unfinished.run { [maintenance] in try await maintenance.change(action) }
                 } catch {
                     changingDriver = false
                     refresh()
@@ -456,8 +645,8 @@ import ServiceManagement
                 let resume = host.sharing
                 host.stop()
                 do {
-                    try maintenance.removal.perform()
-                    NSApp.terminate(nil)
+                    try await unfinished.run { [maintenance] in try await maintenance.removal.perform() }
+                    if !quitting { NSApp.terminate(nil) }
                 } catch {
                     if resume { host.start() }
                     refresh()
@@ -469,13 +658,65 @@ import ServiceManagement
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         host.displaysChanged()
+        updateScreen()
+    }
+
+    func windowDidChangeScreen(_ notification: Notification) { updateScreen() }
+
+    private func updateScreen() {
+        func describe(_ screen: NSScreen) -> HostPanelModel.Screen? {
+            guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { return nil }
+            var found = HostPanelModel.Screen(id: id, name: screen.localizedName, builtIn: CGDisplayIsBuiltin(id) != 0)
+            guard let mode = CGDisplayCopyDisplayMode(id) else { return found }
+            found.size = CGSize(width: mode.width, height: mode.height)
+            found.pixels = CGSize(width: mode.pixelWidth, height: mode.pixelHeight)
+            // 缩放分辨率先画得比显示器大，再缩到显示器的原生像素。
+            if mode.pixelWidth > mode.width,
+               let all = CGDisplayCopyAllDisplayModes(id, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode],
+               let native = all.first(where: { $0.ioFlags & UInt32(kDisplayModeNativeFlag) != 0 }), native.pixelWidth < mode.pixelWidth {
+                found.pixels = CGSize(width: native.pixelWidth, height: native.pixelHeight)
+            }
+            found.rate = mode.refreshRate > 0 ? mode.refreshRate : Double(screen.maximumFramesPerSecond)
+            return found
+        }
+        // Towa 5K 屏由本机提供给其他设备，不是接着的显示器。
+        let all = NSScreen.screens.sorted { ($0.frame.minX, $0.frame.minY) < ($1.frame.minX, $1.frame.minY) }.compactMap(describe)
+            .filter { CGDisplayVendorNumber($0.id) != TowaDisplayVendor }
+        if panel.screens != all { panel.screens = all }
+        // 窗口暂时不在任何屏幕上时保留上一次的结果。
+        if let current = window.screen.flatMap(describe), panel.screen != current { panel.screen = current }
+        updateHeader()
+    }
+
+    /// 重读顶部的壁纸与各条线路。系统不通知这两项的变化，在窗口重新可见、成为当前窗口或切换桌面时重读。
+    private func updateHeader() {
+        guard window.isVisible, window.occlusionState.contains(.visible) else { return }
+        viewer?.refreshLink()
+        wallpaperRead?.cancel()
+        wallpaperRead = Task { [weak self] in
+            // 合并同一时刻的多次通知。
+            do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
+            self?.viewer?.requestWallpaper()
+            guard let ids = self?.panel.screens.filter({ !$0.builtIn }).map(\.id) else { return }
+            let cables = await DisplayCable.current(ids)
+            guard !Task.isCancelled else { return }
+            if self?.panel.cables != cables { self?.panel.cables = cables }
+            let found = await Wallpaper.current(ids)
+            guard let self, !Task.isCancelled else { return }
+            // 某块屏幕这次没读到时沿用上一次的。
+            panel.wallpapers = panel.wallpapers.filter { ids.contains($0.key) }.merging(found) { $1 }
+        }
     }
 
     @objc private func disconnect() { host.disconnect() }
-    @objc private func toggleSharing() {
-        if host.sharing {
+    @objc private func toggleSharing() { setSharing(!host.sharing) }
+
+    private func setSharing(_ enabled: Bool) {
+        if !enabled {
             availability.pause()
             host.stop()
+            // 还在等待权限时主机没有变化，不会触发刷新。
+            refresh()
         }
         else if availability.start(authorized: CGPreflightScreenCaptureAccess()) { host.start() }
         else { screenPermission() }
@@ -523,7 +764,7 @@ import ServiceManagement
                 guard let devices = try? host.devices() else { return false }
                 let alert = NSAlert()
                 alert.messageText = String(localized: "Revoke access for this device?")
-                alert.informativeText = devices.label(for: key) + "\n" + String(localized: "This device will disconnect and need a new pairing code.")
+                alert.informativeText = (HostPanelModel.devices(devices, current: nil).first { $0.id == key }?.name ?? devices.label(for: key)) + "\n" + String(localized: "This device will disconnect and need a new pairing code.")
                 alert.addButton(withTitle: String(localized: "Revoke Access"))
                 alert.addButton(withTitle: String(localized: "Cancel"))
                 return await confirm(alert, on: origin)
@@ -570,6 +811,7 @@ import ServiceManagement
     }
 
     private func refresh() {
+        viewer?.incoming(host.busy)
         let canCapture = CGPreflightScreenCaptureAccess()
         let canControl = AXIsProcessTrusted()
         shortcut.update(busy: host.busy)
@@ -583,23 +825,16 @@ import ServiceManagement
         switch host.state {
         case .stopped:
             title = String(localized: "Sharing is off")
-            link = canCapture ? .off : .blocked
-            if !canCapture {
-                detail.append(String(localized: "Allow Screen Recording to make this Mac available. Allow Accessibility for remote control."))
-            } else if availability.paused {
-                detail.append(String(localized: "Sharing is paused until you start it again."))
-            } else {
-                detail.append(String(localized: "Share your main display on the local network. Allow Accessibility to control this Mac."))
-            }
+            link = availability.waitingForPermission ? .blocked : .off
+            if availability.waitingForPermission { detail.append(String(localized: ControlPermission.setup())) }
         case .starting, .connecting:
             title = String(localized: "Connecting…")
             link = .starting
-            detail.append(String(localized: "Preparing a secure connection."))
         case .ready:
             title = String(localized: "Ready to connect")
             link = .discoverable
             if host.advertised {
-                detail.append(String(localized: "Open Towa on your iPhone or iPad and select this Mac."))
+                detail.append(String(localized: "Open Towa on your other device and select this Mac."))
             } else if panel.addresses.isEmpty {
                 link = .blocked
                 detail.append(String(localized: "Check this Mac’s network connection and make sure your devices are on the same network."))
@@ -626,7 +861,7 @@ import ServiceManagement
                 detail.append(String(localized: "Check this Mac’s network connection and make sure your devices are on the same network."))
             }
         }
-        // 已连接的设备、控制状态和麦克风在主窗口的设备行里；紧急停止的快捷键固定在窗口底部。
+        // 已连接的设备、控制状态和麦克风在主窗口的设备行里；紧急停止的快捷键写在共享一栏下面。
         panel.viewer = host.currentViewer
         panel.microphone = host.microphoneInUse
         panel.stopHint = !host.busy ? nil
@@ -634,6 +869,7 @@ import ServiceManagement
             : String(localized: "Stop shortcut unavailable. Use Stop Sharing in the menu bar.")
 
         panel.name = host.name
+        if panel.machine.isEmpty { panel.machine = Self.advertisedModel() }
         panel.link = link
         panel.offersAddresses = offersAddresses
         panel.title = title
@@ -641,7 +877,9 @@ import ServiceManagement
         let newRequest = panel.pairing?.id != pairing?.id
         if newRequest { lastPairingWindow = nil }
         panel.pairing = pairing
+        updateBrowsing()
         panel.sharing = host.sharing
+        panel.awaitsPermission = availability.waitingForPermission && !host.sharing
         panel.busy = host.busy
         panel.canCapture = canCapture
         panel.needsNetworkPermission = host.state.needsNetworkPermission
@@ -653,7 +891,6 @@ import ServiceManagement
         panel.allowsMic = host.allowsMic
         panel.driver = maintenance.inspect()
         panel.changingDriver = changingDriver
-        panel.login = SMAppService.mainApp.status == .enabled
         panel.autoShare = availability.automatic && !availability.paused
         panel.resumeAfterSleep = availability.resumeAfterSleep
         do {
@@ -672,7 +909,7 @@ import ServiceManagement
             item.keyEquivalentModifierMask = [.control, .option, .command]
         }
         for item in [trayEnd, fileEnd] { item.isHidden = !host.busy }
-        trayStatus.title = host.currentViewer ?? title
+        trayStatus.title = panel.connected?.name ?? host.currentViewer ?? title
         // 有设备连着时图标换成实心，不打开菜单也看得出这台 Mac 正被查看。
         // 等待配对时第一项可以点，直接找回显示配对码的窗口。菜单、图标说明和程序坞都不出现码值。
         trayStatus.target = pairing == nil ? nil : self
@@ -698,32 +935,38 @@ extension HostMaintenance {
         let source = app.appendingPathComponent("Contents/PlugIns").appendingPathComponent(DriverMaintenance.name)
         let driver = DriverMaintenance(source: source, folder: DriverMaintenance.directory)
         let original = try? app.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+        let login = LoginItem.mainApp()
         return Self(inspect: {
             DriverState.inspect(present: FileManager.default.fileExists(atPath: driver.destination.path),
                                 device: MicrophoneDevice.discover())
         }, change: { action in
-            let command = driver.command(action) + "\n/usr/bin/killall coreaudiod || true"
-            let literal = command.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-            var failure: NSDictionary?
-            guard let script = NSAppleScript(source: "do shell script \"\(literal)\" with administrator privileges") else {
-                throw CocoaError(.executableLoad)
-            }
-            script.executeAndReturnError(&failure)
-            if let failure {
-                if failure[NSAppleScript.errorNumber] as? Int == -128 { throw CancellationError() }
-                throw NSError(domain: NSOSStatusErrorDomain, code: failure[NSAppleScript.errorNumber] as? Int ?? -1,
-                              userInfo: [NSLocalizedDescriptionKey: failure[NSAppleScript.errorMessage] as? String ?? driver.destination.path])
-            }
-        }, removal: AppRemoval(registered: {
-            [.enabled, .requiresApproval].contains(SMAppService.mainApp.status)
-        }, unregister: { try SMAppService.mainApp.unregister() },
-           register: { try SMAppService.mainApp.register() },
-           trashCurrentCopy: {
+            try await Script.run(Script.administrator(driver.command(action) + "\n/usr/bin/killall coreaudiod || true"))
+        }, login: login, removal: AppRemoval(login: login, trashCurrentCopy: {
             let fresh = try URL(fileURLWithPath: app.path).resourceValues(forKeys: [.fileResourceIdentifierKey])
             guard let original, original.isEqual(fresh.fileResourceIdentifier), app.pathExtension == "app" else {
                 throw CocoaError(.fileWriteUnknown)
             }
             try FileManager.default.trashItem(at: app, resultingItemURL: nil)
         }))
+    }
+}
+
+extension TowaHost: NSToolbarDelegate {
+    private static let settingsItem = NSToolbarItem.Identifier("settings")
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.flexibleSpace, Self.settingsItem] }
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier identifier: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        guard identifier == Self.settingsItem else { return nil }
+        let item = NSToolbarItem(itemIdentifier: identifier)
+        item.label = String(localized: "Settings")
+        item.toolTip = item.label
+        item.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: item.label)
+        item.isBordered = true
+        item.target = self
+        item.action = #selector(openSettingsWindow)
+        return item
     }
 }

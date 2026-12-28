@@ -11,11 +11,11 @@ nonisolated enum DesktopSymbol: String, CaseIterable, Sendable {
     case backslash = "\\", pipe = "|", tilde = "~", colon = ":", ampersand = "&", star = "*"
 
     func event(bundle: String) -> DesktopInput {
-        DesktopInput(t: "appShortcut", kind: rawValue, msg: bundle)
+        ViewerMessage.appShortcut(.init(symbol: rawValue, bundle: bundle)).record
     }
 }
 
-nonisolated struct DesktopInput: Codable, Sendable {
+nonisolated struct DesktopInput: Codable, Sendable, Equatable {
     static let textByteLimit = 65_536
     let t: String
     var kind: String?
@@ -40,19 +40,28 @@ nonisolated struct DesktopInput: Codable, Sendable {
     var usageSubtitle: Bool?
     var layoutID: String?
     var picture: PictureTiming?
+    /// 手机能按 `videoSource` 显示只覆盖部分屏幕的画面。旧版不带，主机继续整屏采集。
+    var windowCrop: Bool?
     // 仅在按下回车时存在未确认正文的情况下携带。抬键始终按原路径释放。
     var afterText: Int?
+    var submit: Bool?
+    var macDesktop, cableOnly, match5K, lossless: Bool?
+    /// 观看端能重建无损条带，以及条带内按单元复用的像素。旧版不带。
+    var bandFrames, bandCells: Bool?
+    var virtualKey, scrollPhase, momentumPhase: Int?
+    /// 观看设备的机型代号，只随 hello 发送。旧版不带。
+    var deviceModel: String?
 
     var isReturnPress: Bool {
         (code == 40 || code == 88) && ((t == "key" && down == true) || t == "appShortcut")
     }
 
-    static let bringWindows = Self(t: "windows", kind: "bring")
+    static let bringWindows = ViewerMessage.windows("bring").record
 
     static var monotonicMicros: Int { Int(DispatchTime.now().uptimeNanoseconds / 1_000) }
 
     static func heartbeat() -> Self {
-        Self(t: "ping", t0: monotonicMicros)
+        ViewerMessage.ping(sentAt: monotonicMicros).record
     }
 
     func packet() throws -> Data {
@@ -60,11 +69,11 @@ nonisolated struct DesktopInput: Codable, Sendable {
     }
 
     static func key(_ code: Int, mods: Int = 0) -> [Self] {
-        [true, false].map { Self(t: "key", code: code, down: $0, mods: mods) }
+        [true, false].map { ViewerMessage.key(usage: code, down: $0, modifiers: mods).record }
     }
 
     static func pointer(_ kind: String, _ p: CGPoint, button: Int = 0) -> Self {
-        Self(t: "pointer", kind: kind, x: p.x, y: p.y, button: button)
+        ViewerMessage.pointer(phase: kind, x: p.x, y: p.y, button: button).record
     }
 
     static func normalized(_ p: CGPoint, in size: CGSize) -> CGPoint {
@@ -103,10 +112,10 @@ nonisolated struct ViewerPause {
         deadline.map { now >= $0 } ?? false
     }
 
-    mutating func begin(id: Int, at now: ContinuousClock.Instant) -> Bool {
+    mutating func begin(id: Int, at now: ContinuousClock.Instant, sustained: Bool = false) -> Bool {
         guard !paused else { return false }
         self.id = id
-        deadline = now + Self.limit
+        deadline = sustained ? nil : now + Self.limit
         return true
     }
 
@@ -117,14 +126,14 @@ nonisolated struct ViewerPause {
     }
 
     static func event(id: Int, active: Bool) -> DesktopInput {
-        DesktopInput(t: "viewerActive", down: active, t0: id)
+        ViewerMessage.viewerActive(pauseID: id, active: active).record
     }
 }
 
 nonisolated enum ViewerExit: String, Sendable {
     case user, background, disappeared, videoSettings, reconnecting
 
-    var event: DesktopInput { DesktopInput(t: "bye", kind: rawValue) }
+    var event: DesktopInput { ViewerMessage.bye(reason: rawValue).record }
 }
 
 /// 只传搜索所需的名称与应用标识，安装路径留在主机。
@@ -189,7 +198,7 @@ nonisolated enum MacShortcut: String, CaseIterable {
 
     func request(front: String?) -> DesktopInput? {
         if targetsApp && (front ?? "").isEmpty { return nil }
-        return DesktopInput(t: "macShortcut", kind: rawValue, msg: targetsApp ? front : nil)
+        return ViewerMessage.macShortcut(action: rawValue, bundle: targetsApp ? front : nil).record
     }
 }
 

@@ -5,7 +5,8 @@ import Foundation
 @MainActor final class HostAvailability {
     private let preferences: UserDefaults
     private var suspension = SharingSuspension()
-    private var waitingForPermission = false
+    /// 用户要共享，正在等屏幕录制权限。
+    private(set) var waitingForPermission = false
 
     init(preferences: UserDefaults) { self.preferences = preferences }
 
@@ -26,6 +27,11 @@ import Foundation
     private(set) var paused: Bool {
         get { preferences.bool(forKey: "sharingPaused") }
         set { preferences.set(newValue, forKey: "sharingPaused") }
+    }
+
+    /// 新装的 Mac 不自动共享，等用户自己打开开关。用过旧版或已经开关过的 Mac 保持原来的设置。
+    func firstLaunch(usedBefore: Bool) {
+        if !usedBefore, preferences.object(forKey: "sharingPaused") == nil { pause() }
     }
 
     func launch(authorized: Bool) -> Bool {

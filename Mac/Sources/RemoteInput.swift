@@ -9,6 +9,11 @@ enum InputMapping {
                        y: bounds.minY + min(y * bounds.height, bounds.height - 1))
     }
 
+    static func modifierMask(_ flags: NSEvent.ModifierFlags) -> Int {
+        (flags.contains(.shift) ? 1 : 0) | (flags.contains(.control) ? 2 : 0)
+            | (flags.contains(.option) ? 4 : 0) | (flags.contains(.command) ? 8 : 0)
+    }
+
     static func modifiers(_ mask: Int) -> CGEventFlags {
         var flags: CGEventFlags = []
         if mask & 1 != 0 { flags.insert(.maskShift) }
@@ -25,6 +30,14 @@ enum InputMapping {
         case 58, 61: .maskAlternate
         case 55, 54: .maskCommand
         default: nil
+        }
+    }
+
+    /// 快照只有修饰键类别。仅在两侧都松开时补发抬起，不猜测按下的是哪一侧。
+    static func releasedModifiers(in keys: Set<CGKeyCode>, matching flags: CGEventFlags) -> Set<CGKeyCode> {
+        keys.filter { code in
+            guard let flag = modifier(code) else { return false }
+            return !flags.contains(flag)
         }
     }
 
@@ -95,28 +108,34 @@ enum InputMapping {
     }
 
     func handle(_ event: DesktopInput, in bounds: CGRect) {
-        switch event.t {
-        case "pointer":
-            guard let p = InputMapping.position(event, bounds: bounds), let kind = event.kind else { return }
-            mouse(kind, at: p, button: event.button == 1 ? 1 : 0)
-        case "scroll":
+        switch ViewerMessage(event) {
+        case .pointer(let phase, _, _, let button, _):
+            guard let p = InputMapping.position(event, bounds: bounds), let kind = phase else { return }
+            mouse(kind, at: p, button: button == 1 ? 1 : 0, modifiers: event.mods)
+        case .scroll(_, _, let dx, let dy):
             guard let p = InputMapping.position(event, bounds: bounds) else { return }
             func step(_ value: Double) -> CGFloat { min(4096, max(-4096, value)) }
-            carry.x += step(event.dx ?? 0)
-            carry.y += step(event.dy ?? 0)
+            carry.x += step(dx ?? 0)
+            carry.y += step(dy ?? 0)
             let x = Int32(carry.x), y = Int32(carry.y)
             carry.x -= CGFloat(x)
             carry.y -= CGFloat(y)
-            guard x != 0 || y != 0, let scroll = CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+            guard x != 0 || y != 0 || event.scrollPhase != nil, let scroll = CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
                 wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0) else { return }
+            if let phase = event.scrollPhase, let momentum = event.momentumPhase {
+                scroll.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                scroll.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase))
+                scroll.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(momentum))
+            }
             scroll.location = p
-            post(scroll)
-        case "key":
-            guard let usage = event.code, let code = InputMapping.key(usage), let down = event.down else { return }
+            postPointer(scroll, modifiers: event.mods)
+        case .key(let usage?, let down?, let mods, _):
+            let native = event.virtualKey.flatMap { (0...127).contains($0) ? CGKeyCode($0) : nil }
+            guard let code = native ?? InputMapping.key(usage) else { return }
             // 允许硬件键盘长按重复。切屏、暂停或断流已松开时，丢弃迟到的抬起。
             if down { keys.insert(code) }
             else if keys.remove(code) == nil { return }
-            let flags = InputMapping.modifier(code) == nil ? InputMapping.modifiers(event.mods ?? 0) : heldModifiers
+            let flags = InputMapping.modifier(code) == nil ? InputMapping.modifiers(mods ?? 0) : heldModifiers
             key(code, down: down, flags: flags)
         default: break
         }
@@ -216,7 +235,21 @@ enum InputMapping {
         post(e)
     }
 
-    private func mouse(_ kind: String, at p: CGPoint, button: Int) {
+    func postPointer(_ event: CGEvent, modifiers: Int?) {
+        // 旧版与移动端不传快照。显式的 0 则表示控制端已松开全部修饰键。
+        if let modifiers {
+            let flags = InputMapping.modifiers(modifiers)
+            for code in InputMapping.releasedModifiers(in: keys, matching: flags) {
+                keys.remove(code)
+                key(code, down: false, flags: heldModifiers)
+            }
+            // 抬起事件异步投递，当前鼠标事件在创建时就可能继承了残留状态。
+            event.flags = event.flags.subtracting(InputMapping.modifiers(15)).union(flags)
+        }
+        post(event)
+    }
+
+    private func mouse(_ kind: String, at p: CGPoint, button: Int, modifiers: Int? = nil) {
         let right = button == 1
         let type: CGEventType
         switch kind {
@@ -241,7 +274,7 @@ enum InputMapping {
         guard let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: p,
                               mouseButton: right ? .right : .left) else { return }
         if kind != "move" { e.setIntegerValueField(.mouseEventClickState, value: Int64(clicks)) }
-        post(e)
+        postPointer(e, modifiers: modifiers)
     }
 
     @discardableResult
@@ -269,7 +302,7 @@ struct CursorReport {
         reported = false
     }
 
-    mutating func change(at point: CGPoint, bounds: CGRect, now: ContinuousClock.Instant) -> [String: Any]? {
+    mutating func change(at point: CGPoint, bounds: CGRect, now: ContinuousClock.Instant) -> HostMessage.Cursor? {
         // CGEvent.post is asynchronous. Avoid echoing the previous position during a phone drag.
         if let postedAt, now - postedAt < .milliseconds(50) { return nil }
         let inside = bounds.contains(point)
@@ -277,10 +310,10 @@ struct CursorReport {
         if reported && previous == location { return nil }
         previous = location
         reported = true
-        var update: [String: Any] = ["t": "cursor", "t0": sequence, "visible": inside]
+        var update = HostMessage.Cursor(sequence: sequence, visible: inside)
         if inside {
-            update["x"] = (point.x - bounds.minX) / bounds.width
-            update["y"] = (point.y - bounds.minY) / bounds.height
+            update.x = (point.x - bounds.minX) / bounds.width
+            update.y = (point.y - bounds.minY) / bounds.height
         }
         return update
     }

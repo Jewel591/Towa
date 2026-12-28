@@ -1,3 +1,3 @@
 "CFBundleName" = "Towa";
 "CFBundleDisplayName" = "Towa";
-"NSLocalNetworkUsageDescription" = "iPhoneまたはiPadがこのMacを見つけて接続できるようにします。";
+"NSLocalNetworkUsageDescription" = "ほかの Mac を検出し、お使いのデバイスからこの Mac への接続を許可します。";

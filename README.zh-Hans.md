@@ -26,13 +26,15 @@
 | iPhone、iPad | iOS 26、iPadOS 26 或更高版本 | [App Store](https://apps.apple.com/app/id6844894540) |
 | Mac | macOS 26 或更高版本 | [Towa.dmg](https://github.com/Jewel591/Towa/releases/latest/download/Towa.dmg)，已签名并经 Apple 公证 |
 
-1. **在 Mac 上**打开 Towa，选择**共享这台 Mac**。允许**屏幕录制**以显示画面，允许**辅助功能**以进行控制。后者在 macOS 27 中称为**设备控制和数据访问**。
+1. **在 Mac 上**打开 Towa，打开**共享这台 Mac**。允许**屏幕录制**以显示画面，允许**辅助功能**以进行控制。后者在 macOS 27 中称为**设备控制和数据访问**。
 2. **在 iPhone 或 iPad 上**连接同一网络，打开 Towa，允许访问本地网络。
 3. **选择你的 Mac**，输入它显示的六位数配对码。只需配对一次。
 
-**使用另一台 Mac**：两台都安装 Towa 0.2 或更高版本，连接同一网络或用雷雳线相连。在一台上选择**共享这台 Mac**，在另一台上选择**使用其他 Mac**。
+**使用另一台 Mac**：两台都安装 Towa 0.2 或更高版本，连接同一网络或用雷雳线相连。在 0.3 版中，在一台上打开**共享这台 Mac**，在另一台的**其他 Mac**中选择它。
 
-**不在家时**：让 iPhone 或 iPad 与 Mac 加入同一个专用网络，例如 Tailscale。然后在 iPhone 或 iPad 上选择**通过地址连接**，输入 Mac 在该网络中的地址。Mac 端不支持通过地址连接。
+**不在家时**：让 iPhone 或 iPad 与 Mac 加入同一个专用网络，例如 Tailscale。然后在 iPhone 或 iPad 上选择**通过地址连接**，输入 Mac 在该网络中的地址。
+
+如果另一台 Mac 没有出现在列表中，在「其他 Mac」中选择「通过地址连接…」，输入对方的主机名或 IP 地址。
 
 权限说明与连接问题见[设置指南](https://gettowa.app/zh-Hans#setup)。
 
@@ -49,7 +51,7 @@ xcodebuild -project Mac/TowaMac.xcodeproj -scheme TowaMac -destination platform=
 
 构建出的是 **Towa Community**，它使用独立的图标和应用标识，与官方版互不影响。签名、麦克风驱动与测试见 [BUILD.zh-Hans.md](BUILD.zh-Hans.md)。
 
-源码按快照发布，可能落后于最新正式版。当前快照早于 Towa for Mac 0.2，还不能在一台 Mac 上使用另一台 Mac。官方版还包含未在这里公开的部分，例如更新和错误上报。
+源码按快照发布，可能落后于最新正式版。构建前请查看 `Mac/project.yml` 中的版本号。Mac 互联需要 0.2 或更高版本，从 Mac 通过地址连接需要 0.3 或更高版本。官方版还包含未在这里公开的部分，例如更新和错误上报。
 
 `Mac/` 是应用本身，`Towa/` 是与 iPhone 和 iPad 版共用的少量文件。配对、加密与消息格式见[协议说明](docs/Towa-LAN.md)。
 

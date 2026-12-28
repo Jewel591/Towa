@@ -76,17 +76,14 @@ struct DriverMaintenance {
 }
 
 @MainActor struct AppRemoval {
-    let registered: () -> Bool
-    let unregister: () throws -> Void
-    let register: () throws -> Void
+    let login: LoginItem
     let trashCurrentCopy: () throws -> Void
 
-    func perform() throws {
-        let restoreLogin = registered()
-        if restoreLogin { try unregister() }
+    func perform() async throws {
+        let restoreLogin = try await login.remove()
         do { try trashCurrentCopy() }
         catch {
-            if restoreLogin { try register() }
+            if restoreLogin { try await login.restore() }
             throw error
         }
     }
@@ -94,6 +91,7 @@ struct DriverMaintenance {
 
 @MainActor struct HostMaintenance {
     let inspect: () -> DriverState
-    let change: (DriverState.Action) throws -> Void
+    let change: (DriverState.Action) async throws -> Void
+    let login: LoginItem
     let removal: AppRemoval
 }

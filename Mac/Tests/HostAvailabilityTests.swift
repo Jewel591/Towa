@@ -44,6 +44,27 @@ import Testing
         }
     }
 
+    // #60 首页不再先问用途。新装的 Mac 等用户自己打开开关，打开后缺权限也记得住；老用户的设置不变。
+    @Test func aNewMacSharesOnlyAfterItIsTurnedOn() {
+        check { policy, prefs in
+            policy.firstLaunch(usedBefore: false)
+            #expect(!policy.launch(authorized: true) && !policy.waitingForPermission)
+            #expect(!policy.start(authorized: false) && policy.waitingForPermission)
+            // 授权后系统会要求重新打开应用。
+            let next = HostAvailability(preferences: prefs)
+            next.firstLaunch(usedBefore: false)
+            #expect(next.launch(authorized: true))
+            // 等待权限时关掉开关，之后授权也不开始。
+            #expect(!next.start(authorized: false))
+            next.pause()
+            #expect(!next.waitingForPermission && !next.permissionChanged(authorized: true))
+        }
+        check { policy, _ in
+            policy.firstLaunch(usedBefore: true)
+            #expect(policy.launch(authorized: true))
+        }
+    }
+
     // #14 A06 恢复授权只恢复之前的共享，手动暂停仍然优先。
     @Test func restoredCaptureRespectsSharingIntent() {
         check { policy, _ in

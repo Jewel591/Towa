@@ -104,7 +104,7 @@ struct PermissionRow: View {
     var body: some View {
         let screen = permission == .screen
         let allowed = screen ? model.canCapture : model.canControl
-        let name: LocalizedStringKey = screen ? "Screen Recording" : "Accessibility"
+        let name: LocalizedStringResource = screen ? "Screen Recording" : ControlPermission.name()
         let note: LocalizedStringKey = screen ? "Required to share this Mac’s display." : "Required to control this Mac from your device."
         let row = Group {
             if compact {
@@ -159,7 +159,8 @@ private struct GeneralSettings: View {
 
     var body: some View {
         Section {
-            Toggle("Open at Login", isOn: Binding(get: { model.login }, set: actions.setLogin))
+            Toggle("Open at Login", isOn: Binding(get: { model.login ?? false }, set: actions.setLogin))
+                .disabled(model.login == nil)
             Toggle("Start Sharing When Towa Opens", isOn: Binding(get: { model.autoShare }, set: actions.setAutoShare))
             Toggle("Resume Sharing After Sleep", isOn: Binding(get: { model.resumeAfterSleep }, set: actions.setResume))
         }
@@ -248,21 +249,21 @@ private struct DeviceSettings: View {
                     Button("Revoke Access…") { actions.revoke(device.id) }
                 } label: {
                     HStack(spacing: 6) {
-                        Text(verbatim: device.label)
+                        Text(verbatim: device.name)
                         if device.current {
                             Image(systemName: "circle.fill").font(.system(size: 7)).foregroundStyle(.tint)
                                 .accessibilityLabel("Connected")
                         }
                     }
-                    stamp(device)
+                    DeviceStamp(device: device)
                 }
                 // 分组表单默认只朗读日期和撤销按钮，分不清撤销的是哪台设备（#14 B09）。整行合为一个节点并
                 // 写明朗读内容，按下仍由系统按钮进入这台设备的确认流程。
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel { _ in
-                    Text(verbatim: device.label)
+                    Text(verbatim: device.name)
                     if device.current { Text("Connected") }
-                    stamp(device)
+                    DeviceStamp(device: device)
                     Text("Revoke Access…")
                 }
             }
@@ -316,14 +317,6 @@ private struct DeviceSettings: View {
             guard copied != nil else { return }
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
             copied = nil
-        }
-    }
-
-    @ViewBuilder private func stamp(_ device: HostPanelModel.Device) -> some View {
-        if let last = device.last {
-            Text("Last connected \(last, format: .dateTime.year().month().day().hour().minute())")
-        } else if let paired = device.paired {
-            Text("Paired \(paired, format: .dateTime.year().month().day())")
         }
     }
 }

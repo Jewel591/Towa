@@ -26,13 +26,15 @@ Install Towa on both devices.
 | iPhone, iPad | iOS 26 or iPadOS 26, or later | [App Store](https://apps.apple.com/app/id6844894540) |
 | Mac | macOS 26 or later | [Towa.dmg](https://github.com/Jewel591/Towa/releases/latest/download/Towa.dmg), signed and notarized |
 
-1. **On your Mac**, open Towa and choose **Share This Mac**. Allow **Screen Recording** to show the screen, and **Accessibility** to control it. macOS 27 calls the second one **Device Control and Data Access**.
+1. **On your Mac**, open Towa and turn on **Share This Mac**. Allow **Screen Recording** to show the screen, and **Accessibility** to control it. macOS 27 calls the second one **Device Control and Data Access**.
 2. **On your iPhone or iPad**, join the same network, open Towa, and allow local network access.
 3. **Choose your Mac** and enter the six-digit code it shows. You pair only once.
 
-**To use another Mac**, install Towa 0.2 or later on both and connect them to the same network or with a Thunderbolt cable. Choose **Share This Mac** on one and **Use Another Mac** on the other.
+**To use another Mac**, install Towa 0.2 or later on both and connect them to the same network or with a Thunderbolt cable. In 0.3, turn on **Share This Mac** on one and select it under **Other Macs** on the other.
 
-**Away from home**, put your iPhone or iPad and your Mac on one private network, such as Tailscale. On your iPhone or iPad, choose **Connect by Address** and enter your Mac's address on that network. The Mac app can't connect by address.
+**Away from home**, put your iPhone or iPad and your Mac on one private network, such as Tailscale. On your iPhone or iPad, choose **Connect by Address** and enter your Mac's address on that network.
+
+If another Mac doesn’t appear in the list, choose **Connect by Address…** under **Other Macs** and enter its host name or IP address.
 
 The [setup guide](https://gettowa.app/#setup) covers permissions and connection problems.
 
@@ -49,7 +51,7 @@ xcodebuild -project Mac/TowaMac.xcodeproj -scheme TowaMac -destination platform=
 
 This builds **Towa Community**, which has its own icon and identity and is separate from the official app. See [BUILD.md](BUILD.md) for signing, the microphone driver, and tests.
 
-The source is published in snapshots and can be behind the latest release. The current snapshot is from before Towa for Mac 0.2, so it can't use one Mac from another yet. Official builds also include parts that are not published here, such as updates and error reporting.
+The source is published in snapshots and can be behind the latest release. Check the version in `Mac/project.yml` before building. Mac-to-Mac connections require 0.2 or later. Connecting by address from a Mac requires 0.3 or later. Official builds also include parts that are not published here, such as updates and error reporting.
 
 `Mac/` is the app. `Towa/` has the few files it shares with the iPhone and iPad app. The [protocol](docs/Towa-LAN.md) (in Chinese) describes pairing, encryption, and messages.
 

@@ -1,12 +1,63 @@
 import ScreenCaptureKit
 import VideoToolbox
+import os
 import Foundation
 
-struct VideoMode: Equatable {
-    let width, height, fps, kbps: Int
-    let textPriority: Bool
+/// 按窗口裁剪采集。输出按原生 2 倍取样，让手机看到的窗口与 Mac 上的像素一一对应。
+enum CaptureCrop {
+    /// `size` 是采集范围的点尺寸。长边不超过 3840、短边不超过 2160 像素，取偶数。
+    static func pixels(for size: CGSize) -> CGSize {
+        guard size.width > 0, size.height > 0 else { return .zero }
+        let ratio = min(2, 3840 / max(size.width, size.height), 2160 / min(size.width, size.height))
+        return CGSize(width: max(2, Int(size.width * ratio) & ~1), height: max(2, Int(size.height * ratio) & ~1))
+    }
 
-    init(source: CGSize, request: DesktopInput) {
+    /// 手机声明的归一化窗口范围换成显示器内的点坐标。
+    static func rect(_ region: CGRect, in display: CGSize) -> CGRect {
+        CGRect(x: region.minX * display.width, y: region.minY * display.height,
+               width: region.width * display.width, height: region.height * display.height).integral
+            .intersection(CGRect(origin: .zero, size: display))
+    }
+
+    /// 告诉手机该尺寸的画面覆盖显示器的哪一块。`crop` 为 nil 表示整块屏幕。
+    static func source(_ crop: CGRect?, display: CGSize, pixels: CGSize) -> HostMessage.VideoSource {
+        let covered = crop ?? CGRect(origin: .zero, size: display)
+        let frame = CGRect(x: covered.minX / display.width, y: covered.minY / display.height,
+                           width: covered.width / display.width, height: covered.height / display.height)
+        return .init(frame: frame, pixels: pixels, display: display)
+    }
+}
+
+struct VideoMode: Equatable {
+    private(set) var width, height: Int
+    let fps, kbps: Int
+    let textPriority: Bool
+    let desktopLossless: Bool?
+    let bandFrames, bandCells: Bool
+    /// 条带按显示器的刷新率采集，不受 fps 限制。其余方式或读不到刷新率时为空。
+    let refresh: Int?
+
+    /// 采集范围改变后按实际帧尺寸重建编码会话，帧率、码率与文字优先保持不变。
+    func resized(width: Int, height: Int) -> Self {
+        var copy = self
+        copy.width = width
+        copy.height = height
+        return copy
+    }
+
+    init(source: CGSize, request: DesktopInput, refresh: Double = 0) {
+        desktopLossless = request.v == 2 && request.match5K == true ? (request.lossless == true) : nil
+        bandFrames = desktopLossless != nil && request.cableOnly == true && request.bandFrames == true
+        bandCells = bandFrames && request.bandCells == true
+        self.refresh = bandFrames && refresh >= 1 ? Int(refresh.rounded()) : nil
+        if desktopLossless != nil {
+            width = 5120
+            height = 2880
+            fps = 60
+            kbps = 200_000
+            textPriority = false
+            return
+        }
         let scale = min(2, max(1, request.scale ?? 1))
         // 自动档按整块物理显示器的长边取样，固定档按宽度。手机转屏不改变源方向。
         let longSide = max(source.width, source.height)
@@ -106,20 +157,29 @@ struct StillRefinement {
 }
 
 final class HEVCEncoder: @unchecked Sendable {
-    private let session: VTCompressionSession
+    /// 采集范围改变时在编码队列上替换，读取一律经过锁。
+    private var session: VTCompressionSession?
+    var drained: Bool { lock.withLock { inFlight == 0 && deferred == nil } }
+    private var codec: VTCompressionSession? { lock.withLock { session } }
+    private var current: VideoMode
+    /// 当前编码尺寸。按窗口裁剪时与建流尺寸不同。
+    var size: (width: Int, height: Int) { lock.withLock { (current.width, current.height) } }
+    private let makeSession: (VideoMode, Profile) -> VTCompressionSession?
     enum Profile: String {
+        case tiles = "BGRA tiles"
         case immediate = "hardware no delay"
+        case parallel = "hardware two in flight"
         case lowLatency = "low latency"
         case system = "system default"
 
         var specification: CFDictionary? {
             switch self {
-            case .immediate:
+            case .immediate, .parallel:
                 return [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true] as CFDictionary
             case .lowLatency:
                 return [kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true,
                         kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true] as CFDictionary
-            case .system:
+            case .tiles, .system:
                 return nil
             }
         }
@@ -133,7 +193,9 @@ final class HEVCEncoder: @unchecked Sendable {
         let queued: Int
     }
     private let delivery = DispatchQueue(label: "Towa.encoder", qos: .userInteractive)
-    private var busy = false
+    private var inFlight = 0
+    /// 5K 单张编码约 20 毫秒，两张交错才能达到 60 帧。其余会话一次一张，延迟最低。
+    private let depth: Int
     private var pending: Source?
     private var superseded = 0
     private var delayed = 0
@@ -171,16 +233,22 @@ final class HEVCEncoder: @unchecked Sendable {
     private let fail: @Sendable () -> Void
 
     init(mode: VideoMode, micros: @escaping @Sendable () -> Int = { DesktopInput.monotonicMicros },
-         prepare: (VideoMode, Profile) -> VTCompressionSession? = HEVCEncoder.prepareSession,
+         prepare: @escaping (VideoMode, Profile) -> VTCompressionSession? = HEVCEncoder.prepareSession,
          output: @escaping Output, fail: @escaping @Sendable () -> Void) throws {
         self.output = output
         self.fail = fail
         self.mode = mode
+        self.current = mode
+        self.makeSession = prepare
         self.micros = micros
+        depth = mode.bandFrames ? 2 : 1
+        if mode.desktopLossless == true { profile = .tiles; return }
         // #14 E02 小画面 60 帧实测实时码控在预热后降到约 42 帧。大画面使用相同策略会
         // 增加数据量并降低代码清晰度，故仅在验证过的像素预算内优先尝试零缓存硬件编码。
         let compact = mode.fps == 60 && mode.width * mode.height <= 1280 * 800
-        let profiles: [Profile] = compact ? [.immediate, .lowLatency, .system] : [.lowLatency, .system]
+        // 低延迟码控使 5K 编码降到每秒约 37 张。雷雳带宽充足，不需要它。
+        let profiles: [Profile] = mode.bandFrames ? [.parallel, .lowLatency, .system]
+            : compact ? [.immediate, .lowLatency, .system] : [.lowLatency, .system]
         for candidate in profiles {
             if let prepared = prepare(mode, candidate) {
                 profile = candidate
@@ -218,21 +286,43 @@ final class HEVCEncoder: @unchecked Sendable {
         return codec
     }
 
-    deinit { VTCompressionSessionInvalidate(session) }
+    deinit { if let session { VTCompressionSessionInvalidate(session) } }
+
+    /// 帧尺寸与会话不符时按新尺寸重建会话并恢复当前档位。上一帧已在 `complete` 之后，不会有帧在途。
+    private func adopt(width: Int, height: Int) -> Bool {
+        let next = lock.withLock { current.resized(width: width, height: height) }
+        guard let created = makeSession(next, profile) else { return false }
+        let old = lock.withLock { () -> VTCompressionSession? in
+            defer {
+                session = created
+                current = next
+                forced = true
+            }
+            return session
+        }
+        guard let old else { return false }
+        VTCompressionSessionCompleteFrames(old, untilPresentationTimeStamp: .invalid)
+        VTCompressionSessionInvalidate(old)
+        let restored = lock.withLock { (legacyReduced, ladder) }
+        if restored.0 { _ = reduce(true) } else { _ = apply(restored.1) }
+        return true
+    }
 
     func requestKeyframe() { lock.withLock { forced = true } }
 
-    var settings: [String: Any] {
+    var settings: HostMessage.VideoSettings {
         let ladder = currentLadder
-        var result: [String: Any] = ["t": "videoSettings", "fps": ladder.fps(mode), "w": mode.width, "h": mode.height,
-                                     "depth": ladder.levels.count]
+        let size = size
+        var result = HostMessage.VideoSettings(fps: mode.refresh ?? ladder.fps(mode), width: Double(size.width), height: Double(size.height),
+                                               depth: ladder.levels.count)
         var value: CFTypeRef?
+        guard let codec else { return result }
         let status = withUnsafeMutablePointer(to: &value) { pointer in
-            VTSessionCopyProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, allocator: nil,
+            VTSessionCopyProperty(codec, key: kVTCompressionPropertyKey_AverageBitRate, allocator: nil,
                                   valueOut: UnsafeMutableRawPointer(pointer))
         }
         if status == noErr, let rate = value as? NSNumber {
-            result["kbps"] = rate.intValue / 1000
+            result.kbps = rate.intValue / 1000
         }
         return result
     }
@@ -245,15 +335,16 @@ final class HEVCEncoder: @unchecked Sendable {
 
     /// 旧版手机的单级降档，只发送 low 和 full，不带实收码率。
     func reduce(_ enabled: Bool) -> Bool {
+        guard let codec else { return false }
         let bitrate = mode.kbps * (enabled ? 500 : 1000)
         if profile == .immediate {
             let settings: [CFString: Any] = [
                 kVTCompressionPropertyKey_AverageBitRate: bitrate,
                 kVTCompressionPropertyKey_DataRateLimits: Self.byteLimit(mode, reduced: enabled)
             ]
-            guard VTSessionSetProperties(session, propertyDictionary: settings as CFDictionary) == noErr else { return false }
+            guard VTSessionSetProperties(codec, propertyDictionary: settings as CFDictionary) == noErr else { return false }
         } else {
-            guard VTSessionSetProperty(session, key: kVTCompressionPropertyKey_AverageBitRate, value: bitrate as NSNumber) == noErr else { return false }
+            guard VTSessionSetProperty(codec, key: kVTCompressionPropertyKey_AverageBitRate, value: bitrate as NSNumber) == noErr else { return false }
         }
         setFrameRate(mode.fps)
         lock.withLock {
@@ -278,13 +369,14 @@ final class HEVCEncoder: @unchecked Sendable {
     }
 
     func apply(_ next: VideoLadder) -> Bool {
+        guard let codec else { return false }
         let kbps = next.kbps ?? mode.kbps
         var settings: [CFString: Any] = [kVTCompressionPropertyKey_AverageBitRate: kbps * 1000]
         // 建流时已启用限制，这里只改数值。降档时按目标码率严格限制每秒字节数。
         if profile == .immediate {
             settings[kVTCompressionPropertyKey_DataRateLimits] = next.kbps == nil ? Self.byteLimit(mode, reduced: false) : [kbps * 1000 / 8, 1]
         }
-        guard VTSessionSetProperties(session, propertyDictionary: settings as CFDictionary) == noErr else { return false }
+        guard VTSessionSetProperties(codec, propertyDictionary: settings as CFDictionary) == noErr else { return false }
         let fps = next.fps(mode)
         setFrameRate(fps)
         lock.withLock {
@@ -297,7 +389,8 @@ final class HEVCEncoder: @unchecked Sendable {
 
     // 帧率提示失败不影响码率设置。实际帧率由 interval 控制。
     private func setFrameRate(_ fps: Int) {
-        _ = VTSessionSetProperty(session, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: fps as NSNumber)
+        guard let codec else { return }
+        _ = VTSessionSetProperty(codec, key: kVTCompressionPropertyKey_ExpectedFrameRate, value: fps as NSNumber)
     }
 
     func encode(_ image: CVPixelBuffer, time: CMTime) {
@@ -326,7 +419,7 @@ final class HEVCEncoder: @unchecked Sendable {
                 nextFrame = max(source.queued, micros()) + interval - 2_000
             }
             admitted = source.queued
-            if busy {
+            if inFlight == depth {
                 delayed += 1
                 if pending != nil {
                     superseded += 1
@@ -335,10 +428,12 @@ final class HEVCEncoder: @unchecked Sendable {
                 pending = source
                 return false
             }
-            busy = true
+            inFlight += 1
             return true
         }
-        if start { compress(source) }
+        guard start else { return }
+        // 多张在途时，完成回调与采集可能同时送入。统一经编码队列，保持先后次序。
+        if depth > 1 { delivery.async { [self] in compress(source) } } else { compress(source) }
     }
 
     private func releaseDeferred() {
@@ -376,8 +471,16 @@ final class HEVCEncoder: @unchecked Sendable {
         lock.withLock { (delayed, superseded, workload.capturedFrames, workload.encodedFrames, workload.captureState) }
     }
 
-    func pong(_ id: Int) -> [String: Any] {
+    func pong(_ id: Int) -> HostMessage.Pong {
         lock.withLock { workload.pong(id, at: micros()) }
+    }
+
+    func recordBands(bytes: Int, duration: Duration) {
+        lock.withLock {
+            durations.bands.add(Int(duration / .microseconds(1)))
+            durations.bandBytes += bytes
+            durations.bandPeak = max(durations.bandPeak, bytes)
+        }
     }
 
     var currentDurations: VideoDurations { lock.withLock { durations } }
@@ -402,7 +505,7 @@ final class HEVCEncoder: @unchecked Sendable {
     private func complete() {
         let next = lock.withLock {
             defer { pending = nil }
-            if pending == nil { busy = false }
+            if pending == nil { inFlight -= 1 }
             return pending
         }
         // Run outside the VideoToolbox callback, including synchronous transport completions.
@@ -410,6 +513,11 @@ final class HEVCEncoder: @unchecked Sendable {
     }
 
     private func compress(_ source: Source) {
+        let width = CVPixelBufferGetWidth(source.image), height = CVPixelBufferGetHeight(source.image)
+        if size != (width, height), !adopt(width: width, height: height) {
+            fail()
+            return
+        }
         guard let key = lock.withLock({ () -> Bool? in
             guard !stopped else { return nil }
             defer { forced = false }
@@ -419,10 +527,12 @@ final class HEVCEncoder: @unchecked Sendable {
         let queued = source.queued
         let began = lock.withLock {
             let start = micros()
+            durations.waiting.add(start - queued)
             workload.begin(at: start)
             return start
         }
-        let status = VTCompressionSessionEncodeFrame(session, imageBuffer: source.image, presentationTimeStamp: source.time,
+        guard let codec else { fail(); return }
+        let status = VTCompressionSessionEncodeFrame(codec, imageBuffer: source.image, presentationTimeStamp: source.time,
             duration: .invalid, frameProperties: properties, infoFlagsOut: nil) { [weak self] status, _, sample in
             guard let self else { return }
             let encoded = self.micros()
@@ -546,6 +656,29 @@ enum NavigationGlyph {
     }
 }
 
+/// 由串行的采集回调提交，编码队列取走最新帧。每次中断都切断前后的合并范围。
+struct CaptureBatch<Value: Sendable> {
+    private var latest = OSAllocatedUnfairLock<Value?>(initialState: nil)
+
+    mutating func submit(_ value: Value, complete: Bool) -> (@Sendable () -> Value?)? {
+        guard complete else {
+            latest = OSAllocatedUnfairLock(initialState: nil)
+            return { value }
+        }
+        let schedule = latest.withLock { slot in
+            defer { slot = value }
+            return slot == nil
+        }
+        guard schedule else { return nil }
+        return { [latest] in
+            latest.withLock { slot in
+                defer { slot = nil }
+                return slot
+            }
+        }
+    }
+}
+
 final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "Towa.screen", qos: .userInteractive)
     let encoder: HEVCEncoder
@@ -576,6 +709,38 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     }
     // Accessed only on the serial capture queue. Keep one surface for a repair on a still desktop.
     private var frames = ScreenFrameCache<CVPixelBuffer>()
+    /// 各输出尺寸对应的全局点坐标范围，供导航按钮取样换算。仅在采集队列访问。
+    private var regions: [Int: CGRect] = [:]
+    private let fullResolution: SCCaptureResolutionType
+    private let fullSourceRect: CGRect
+    /// 当前裁剪范围（显示器内的点坐标），nil 为整屏。仅在主线程访问。
+    @MainActor private(set) var crop: CGRect?
+
+    private static func key(_ width: Int, _ height: Int) -> Int { width << 16 | height }
+
+    /// 返回裁剪后的输出像素。调用方先把范围告诉手机，再调用 `setCrop`。
+    @MainActor func pixels(for crop: CGRect?) -> CGSize {
+        guard let crop else { return CGSize(width: encoder.mode.width, height: encoder.mode.height) }
+        return CaptureCrop.pixels(for: crop.size)
+    }
+
+    /// 只采集显示器内的 `crop` 范围并按原生倍率输出；nil 恢复整屏。编码器按新帧尺寸自行重建。
+    @MainActor func setCrop(_ crop: CGRect?) {
+        guard crop != self.crop, let stream else { return }
+        self.crop = crop
+        let pixels = pixels(for: crop)
+        config.sourceRect = crop ?? fullSourceRect
+        config.captureResolution = crop == nil ? fullResolution : .best
+        config.width = Int(pixels.width)
+        config.height = Int(pixels.height)
+        let region = crop.map { $0.offsetBy(dx: bounds.minX, dy: bounds.minY) } ?? bounds
+        queue.async { [weak self] in
+            self?.regions[Self.key(Int(pixels.width), Int(pixels.height))] = region
+        }
+        let config = config
+        // 失败时保持原范围继续推流；手机收到的帧尺寸不变，仍按原声明显示。
+        Task { try? await stream.updateConfiguration(config) }
+    }
     private var viewerPaused = false
 
     func navigationGlyphs(_ buttons: [String: CGRect]) async -> [String: Data] {
@@ -585,14 +750,53 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
                     continuation.resume(returning: [:])
                     return
                 }
-                continuation.resume(returning: NavigationGlyph.read(image, bounds: bounds, buttons: buttons))
+                let region = regions[Self.key(CVPixelBufferGetWidth(image), CVPixelBufferGetHeight(image))] ?? bounds
+                continuation.resume(returning: NavigationGlyph.read(image, bounds: region, buttons: buttons))
             }
         }
     }
 
     func setViewerPaused(_ paused: Bool) {
         encoder.resetRates()
-        queue.async { [weak self] in self?.viewerPaused = paused }
+        queue.async { [weak self] in
+            self?.viewerPaused = paused
+            self?.resetDelivery()
+        }
+    }
+
+    // 以下状态仅由采集队列访问。
+    private let bands: BandDelivery?
+    private let tiles: TileDelivery?
+    private var revision = 0
+
+    private func resetDelivery() {
+        bands?.reset()
+        cancelTiles()
+    }
+
+    private func cancelTiles() {
+        revision += 1
+        tiles?.reset()
+    }
+
+    private func refine(_ ticket: Int, after delay: Int) {
+        queue.asyncAfter(deadline: .now() + .milliseconds(delay)) { [weak self] in
+            guard let self, revision == ticket, !viewerPaused, let image = frames.latest else { return }
+            guard encoder.drained else { refine(ticket, after: 20); return }
+            tiles?.submit(DesktopPixels(buffer: image))
+        }
+    }
+
+    private func deliver(_ image: CVPixelBuffer, time: CMTime) {
+        if let strict = encoder.mode.desktopLossless {
+            guard CVPixelBufferGetWidth(image) == DesktopTiles.width, CVPixelBufferGetHeight(image) == DesktopTiles.height
+                else { fail(.encodingFailed); return }
+            if let bands { bands.submit(image, time: time); return }
+            if strict { tiles?.submit(DesktopPixels(buffer: image)); return }
+            cancelTiles()
+            refine(revision, after: 250)
+        }
+        encoder.encode(image, time: time)
     }
 
     private var refinement = StillRefinement()
@@ -614,31 +818,52 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     }
     private var firstBuffer: (@Sendable () -> Void)?
 
+    func acknowledge(_ id: Int) { tiles?.acknowledge(id) }
+
+    func acknowledgeBands(_ id: Int) {
+        queue.async { [weak self] in
+            guard let self, !viewerPaused else { return }
+            bands?.acknowledge(id)
+        }
+    }
+
     func repair() {
         queue.async { [weak self] in
             guard let self else { return }
+            self.resetDelivery()
             self.encoder.requestKeyframe()
-            if let image = self.frames.latest {
-                self.encoder.encode(image, time: CMClockGetTime(CMClockGetHostTimeClock()))
+            if !self.viewerPaused, let image = self.frames.latest {
+                self.deliver(image, time: CMClockGetTime(CMClockGetHostTimeClock()))
             }
         }
     }
 
-    init(display: SCDisplay, bounds: CGRect, encoder: HEVCEncoder, sound: SystemSound, firstBuffer: @escaping @Sendable () -> Void,
+    init(display: SCDisplay, bounds: CGRect, encoder: HEVCEncoder, sound: SystemSound, output: @escaping HEVCEncoder.Output, firstBuffer: @escaping @Sendable () -> Void,
          fail: @escaping @Sendable (LinkLifetime.Reason) -> Void) throws {
         self.sound = sound
         self.firstBuffer = firstBuffer
         self.bounds = bounds
         self.encoder = encoder
         let mode = encoder.mode
+        bands = mode.bandFrames ? BandDelivery(queue: queue, strict: mode.desktopLossless == true, splits: mode.bandCells, actions: .init(
+            publish: { output($0) {} }, video: { encoder.encode($0, time: $1) }, drained: { encoder.drained },
+            encoded: { encoder.recordBands(bytes: $0, duration: $1) }, fail: { fail(.encodingFailed) })) : nil
+        tiles = mode.bandFrames ? nil : mode.desktopLossless.map { TileDelivery(strict: $0, output: output, fail: { fail(.encodingFailed) }) }
         textPriority = mode.textPriority
         self.fail = fail
+        let defaults = SCStreamConfiguration()
+        fullResolution = mode.textPriority ? .best : defaults.captureResolution
+        fullSourceRect = defaults.sourceRect
         super.init()
         if mode.textPriority { config.captureResolution = .best }
         config.width = mode.width
         config.height = mode.height
-        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(mode.fps))
-        config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        config.minimumFrameInterval = mode.bandFrames ? .zero : CMTime(value: 1, timescale: CMTimeScale(mode.fps))
+        if mode.desktopLossless != nil {
+            config.pixelFormat = kCVPixelFormatType_32BGRA
+            config.colorSpaceName = CGColorSpace.sRGB
+            config.captureResolution = .best
+        } else { config.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange }
         config.queueDepth = 4
         config.showsCursor = true
         config.capturesAudio = false
@@ -647,7 +872,8 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         config.excludesCurrentProcessAudio = true
         let filter = SCContentFilter(display: display, excludingWindows: [])
         let capture = SCStream(filter: filter, configuration: config, delegate: self)
-        try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
+        let samples = mode.bandFrames ? DispatchQueue(label: "Towa.samples", qos: .userInteractive) : queue
+        try capture.addStreamOutput(self, type: .screen, sampleHandlerQueue: samples)
         do {
             try capture.addStreamOutput(sound, type: .audio, sampleHandlerQueue: DispatchQueue(label: "Towa.sound"))
             soundAvailable = true
@@ -657,6 +883,7 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
 
     func start() async throws { try await stream?.startCapture() }
     @MainActor func stop() {
+        setViewerPaused(true)
         encoder.stop()
         sound.enable(nil)
         audioChange?.cancel()
@@ -664,13 +891,32 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) { fail(.captureStopped) }
+    // 采集表面在编码结束前只读。仅 screen 的串行 sampleHandlerQueue 修改 batch。
+    private struct Capture: @unchecked Sendable {
+        let status: SCFrameStatus
+        let image: CVPixelBuffer?
+        let time: CMTime
+    }
+    private var batch = CaptureBatch<Capture>()
+
     func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .screen, sampleBuffer.isValid,
               let info = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false) as? [[SCStreamFrameInfo: Any]],
               let raw = info.first?[.status] as? Int, let status = SCFrameStatus(rawValue: raw),
-              let state = frames.receive(status, image: sampleBuffer.imageBuffer) else { return }
+              status != .idle, status != .started else { return }
+        let sample = Capture(status: status, image: sampleBuffer.imageBuffer, time: sampleBuffer.presentationTimeStamp)
+        guard bands != nil else { receive(sample); return }
+        guard let take = batch.submit(sample, complete: status == .complete) else { return }
+        queue.async { [weak self] in
+            if let next = take() { self?.receive(next) }
+        }
+    }
+
+    private func receive(_ sample: Capture) {
+        guard let state = frames.receive(sample.status, image: sample.image) else { return }
         guard let image = frames.latest else {
             refinement = StillRefinement()
+            resetDelivery()
             encoder.interruptCapture(state)
             return
         }
@@ -678,7 +924,7 @@ final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked
         firstBuffer?()
         firstBuffer = nil
         guard !viewerPaused else { return }
-        encoder.encode(image, time: sampleBuffer.presentationTimeStamp)
+        deliver(image, time: sample.time)
         if textPriority, refinement.observe(at: ContinuousClock.now - origin) {
             scheduleRefinement(after: StillRefinement.delay)
         }

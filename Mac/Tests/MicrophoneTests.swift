@@ -71,7 +71,7 @@ extension MicrophoneTests {
 extension MicrophoneTests {
     @Test func systemSpeechRequiresPinnedPhoneAndDecodedAudio() {
         var uid: String? = "Studio Display"
-        let source = PhoneVoiceSource(dictationUID: { uid }, selected: { nil }, settings: { nil }, inputs: { _ in nil })
+        let source = PhoneVoiceSource(dictationUID: { uid }, selected: { nil }, settings: { .unavailable }, inputs: { _ in nil })
         let now = ContinuousClock.now
         func action(_ voice: PhoneVoice, _ decoded: Int, _ active: Bool = true, after seconds: Int = 0) -> PhoneVoice.Action {
             voice.step(now: now + .seconds(seconds), decoded: decoded, device: 9, isDefault: true, consuming: active)
@@ -107,20 +107,22 @@ extension MicrophoneTests {
             return withUnsafeBytes(of: &n) { Data($0) } + payload
         }
         let fn = file("[63]", "__wetype_auto__")
-        #expect(WeTypeVoice.parse(fn) == WeTypeVoice(key: 63, automatic: true))
-        #expect(WeTypeVoice.parse(file("[54]", MicrophoneDevice.uid))?.key == 54)
-        #expect(WeTypeVoice.parse(file("[63]", "MacBook")) == nil)
-        #expect(WeTypeVoice.parse(file("[63]", "__wetype_auto__", enabled: 0)) == nil)
-        #expect(WeTypeVoice.parse(file("[0]", "__wetype_auto__")) == nil)
-        #expect(WeTypeVoice.parse(fn.dropLast()) == nil)
-        #expect(WeTypeVoice.parse(fn + file("[54]", "MacBook"))?.key == 63)
+        #expect(WeTypeVoice.parse(fn) == .ready(WeTypeVoice(key: 63, automatic: true)))
+        #expect(WeTypeVoice.parse(file("[54]", MicrophoneDevice.uid)) == .ready(WeTypeVoice(key: 54, automatic: false)))
+        #expect(WeTypeVoice.parse(file("[63]", "MacBook")) == .otherMicrophone)
+        // 快捷键也不可用时，改麦克风解决不了问题。
+        #expect(WeTypeVoice.parse(file("[63]", "MacBook", enabled: 0)) == .unavailable)
+        #expect(WeTypeVoice.parse(file("[63]", "__wetype_auto__", enabled: 0)) == .unavailable)
+        #expect(WeTypeVoice.parse(file("[0]", "__wetype_auto__")) == .unavailable)
+        #expect(WeTypeVoice.parse(fn.dropLast()) == .unavailable)
+        #expect(WeTypeVoice.parse(fn + file("[54]", "MacBook")) == .ready(WeTypeVoice(key: 63, automatic: true)))
     }
 
     @Test func weTypeChecksActualConsumerAndReleasesConfiguredKey() {
         let now = ContinuousClock.now
         var inputs: [UInt32] = []
         let source = PhoneVoiceSource(dictationUID: { nil }, selected: { 13 },
-            settings: { WeTypeVoice(key: 54, automatic: true) }, inputs: { _ in inputs })
+            settings: { .ready(WeTypeVoice(key: 54, automatic: true)) }, inputs: { _ in inputs })
         let voice = PhoneVoice(.weType, source: source, now: now)
         func next(_ n: Int, _ selected: Bool = true) -> PhoneVoice.Action {
             voice.step(now: now, decoded: n, device: 8, isDefault: selected, consuming: !inputs.isEmpty)

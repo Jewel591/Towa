@@ -37,25 +37,21 @@ struct RunningApps {
 }
 
 enum WorkspaceReceipt {
-    static func activation(for event: DesktopInput, success: Bool) -> [String: Any]? {
+    static func activation(for event: DesktopInput, success: Bool) -> DesktopAppReply? {
         guard let request = event.t0, let bundle = event.msg else { return nil }
-        return ["t": "apps", "kind": success ? "activated" : "activateFailed", "msg": bundle, "t0": request]
+        return .activation(bundle, request, success)
     }
 
-    static func message(for event: DesktopInput, success: Bool) -> [String: Any]? {
+    static func message(for event: DesktopInput, success: Bool) -> DesktopAppReply? {
         if event.t == "apps", event.kind == "activate" || event.kind == "launch" {
             return activation(for: event, success: success)
         }
         guard event.t == "appWindows", let id = event.code, let bundle = event.msg else { return nil }
-        let kind: String
         switch event.kind {
-        case "moveHere": kind = success ? "moved" : "moveFailed"
-        case "raise" where !success: kind = "raiseFailed"
+        case "moveHere": return .movement(bundle, id, success, request: event.t0)
+        case "raise" where !success: return .raiseFailed(bundle, id, request: event.t0)
         default: return nil
         }
-        var reply: [String: Any] = ["t": "appWindows", "kind": kind, "code": id, "msg": bundle]
-        reply["t0"] = event.t0
-        return reply
     }
 }
 
@@ -158,6 +154,9 @@ struct PreviewBinding {
     private let scanner: NavigationScanner
     private let glyphs: ([String: CGRect]) async -> [String: Data]
     private var navigationTask: Task<Void, Never>?
+    private let textFocus: @Sendable () -> TextFocus?
+    private var textFocusTask: Task<Void, Never>?
+    private var textFocusFeed = TextFocusFeed()
     private let allowed: () -> Bool
     private let refreshLayout: () -> Void
     private let follow: (UInt32) -> Void
@@ -169,7 +168,11 @@ struct PreviewBinding {
     weak var windowFit: WindowFit?
     let moves: WindowMoves
     private var navigation = NavigationFeed()
+    private let memory: NavigationMemory
+    private var recalledPress: Task<Void, Never>?
     private var roster = RunningApps()
+    private var dock = DockOrder()
+    private var dockItems: [String] = []
     private var windows: [Int: (String, AXUIElement)] = [:]
     private var preview: Task<Void, Never>?
     private var previewRequest: Int?
@@ -183,7 +186,8 @@ struct PreviewBinding {
     private let record: (String) -> Void
 
     init(link: HostLink, library: ApplicationLibrary?, scan: @escaping @Sendable () -> Controls,
-         glyphs: @escaping ([String: CGRect]) async -> [String: Data] = { _ in [:] },
+         textFocus: @escaping @Sendable () -> TextFocus? = { nil },
+         glyphs: @escaping ([String: CGRect]) async -> [String: Data] = { _ in [:] }, memory: NavigationMemory = NavigationMemory(),
          onScreen: @escaping (pid_t) -> [CGWindowID: PreviewBinding.Geometry], allowed: @escaping () -> Bool, record: @escaping (String) -> Void, moves: WindowMoves,
          refreshLayout: @escaping () -> Void, follow: @escaping (UInt32) -> Void) {
         self.moves = moves
@@ -192,10 +196,26 @@ struct PreviewBinding {
         self.library = library
         self.link = link
         scanner = NavigationScanner(scan)
+        self.textFocus = textFocus
         self.glyphs = glyphs
+        self.memory = memory
         self.onScreen = onScreen
         self.allowed = allowed
         self.record = record
+    }
+
+    /// 辅助功能查询可能等待前台应用，放在主线程之外，上一次未返回时不重复发起。
+    func refreshTextFocus() {
+        guard textFocusTask == nil else { return }
+        textFocusTask = Task { [weak self, textFocus] in
+            let next = await Task.detached { textFocus() }.value
+            guard let self else { return }
+            textFocusTask = nil
+            guard allowed(), link.authorized, let screen = catalog?.current?.bounds,
+                  let message = textFocusFeed.change(next, in: screen, access: windowAccess) else { return }
+            record("text focus \(message == .textFocus(nil) ? "off" : "on")")
+            link.control(message)
+        }
     }
 
     private func cancelScan() {
@@ -205,16 +225,22 @@ struct PreviewBinding {
 
     func suspendNavigation() {
         cancelScan()
+        recalledPress?.cancel()
         navigation.suspend()
         record("navigation suspended")
     }
 
     func refreshNavigation(force: Bool = false) {
-        guard force || navigationTask == nil else { return }
+        // 点按折叠的按钮时侧边栏会短暂展开，完成后再刷新。
+        guard recalledPress == nil, force || navigationTask == nil else { return }
         cancelScan()
         navigationTask = Task { [weak self, scanner] in
-            guard let result = await scanner.scan(), !Task.isCancelled, let self else { return }
-            var icons = [String: Data]()
+            guard let scanned = await scanner.scan(), !Task.isCancelled, let self else { return }
+            let result = memory.recall(scanned)
+            // 与已发布的状态一致才记录，避免记下侧边栏动画途中的部分按钮。
+            if navigation.unchanged(result) { memory.remember(result, glyphs: navigation.glyphs) }
+            var verified = false
+            var icons = result.recalled ? memory.glyphs(for: result) : [:]
             if allowed(), link.authorized, !result.iconFrames.isEmpty, force || !navigation.unchanged(result) {
                 // 等待前台窗口绘制，避免用切换前缓存的画面。未变化的轮询不读取像素。
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
@@ -223,25 +249,56 @@ struct PreviewBinding {
                     navigationTask = nil
                     return
                 }
+                verified = true
                 if allowed(), link.authorized { icons = await glyphs(result.iconFrames) }
                 guard !Task.isCancelled else { return }
             }
             navigationTask = nil
             guard allowed(), link.authorized else { return }
             publishNavigation(result, force: force, glyphs: icons)
+            // 两次扫描一致的按钮发布后立即记录，用户随即折叠侧边栏也能保留。
+            if verified, navigation.unchanged(result) { memory.remember(result, glyphs: icons) }
         }
     }
 
     private func publishNavigation(_ result: Controls, force: Bool, glyphs: [String: Data]) {
         let permitted = windowAccess.contains { result.window.flatMap(WindowFit.frame(of:)) }
         let visible = permitted ? result : Controls(window: nil, reason: .unsupportedApp)
-        guard let state = navigation.publish(visible, force: force, glyphs: permitted ? glyphs : [:]) else {
+        guard let state = navigation.publish(visible, force: force, glyphs: permitted ? glyphs : [:],
+                                             screen: catalog?.current?.bounds ?? .zero) else {
             if navigation.deferredScan { record("navigation scanLimit deferred") }
             return
         }
         guard let data = try? JSONEncoder().encode(state) else { return }
-        link.control(["t": "navigation", "kind": "list", "msg": String(decoding: data, as: UTF8.self)])
-        record("navigation count=\(state.items.count) glyphs=\(glyphs.count) state=\(state.reason?.rawValue ?? "available")")
+        link.control(.navigation(kind: "list", payload: String(decoding: data, as: UTF8.self), requestID: nil))
+        record("navigation count=\(state.items.count) glyphs=\(glyphs.count) state=\(state.reason?.rawValue ?? "available") sidebar=\(state.sidebar != nil)")
+    }
+
+    private func reply(_ result: NavigationResult, to requestID: Int?) {
+        record("navigation press=\(result.rawValue)")
+        if let requestID { link.control(.navigation(kind: result.rawValue, payload: nil, requestID: requestID)) }
+    }
+
+    /// 展开与恢复需要等待应用重排，放在独立任务中，不阻塞后续输入。
+    private func pressRecalled(_ id: String, in shown: Controls, requestID: Int?) {
+        let previous = recalledPress
+        let task = Task { [weak self, scanner] in
+            await previous?.value
+            guard let self else { return }
+            guard !Task.isCancelled, allowed(), link.authorized, permitsFocusedWindow() else { return reply(.unavailable, to: requestID) }
+            let settled = await RecalledPress(id: id, window: shown.window, scan: { await scanner.scan() }, press: { [weak self] button in
+                guard let self, allowed(), link.authorized, let window = shown.window, focusedWindow() == window else { return false }
+                return AXUIElementPerformAction(button, kAXPressAction as CFString) == .success
+            }, pause: { try await Task.sleep(for: .milliseconds(100)) }, report: { [weak self] in self?.reply($0, to: requestID) }).run()
+            if let settled { memory.remember(settled) }
+        }
+        recalledPress = task
+        Task { [weak self] in
+            await task.value
+            guard let self, recalledPress == task else { return }
+            recalledPress = nil
+            refreshNavigation(force: true)
+        }
     }
 
     private func activate(_ app: NSRunningApplication, target: (id: Int, window: AXUIElement)? = nil) async -> Bool {
@@ -297,7 +354,7 @@ struct PreviewBinding {
     private func reportActivation(_ event: DesktopInput, success: Bool) {
         guard link.authorized, allowed(), let receipt = WorkspaceReceipt.activation(for: event, success: success) else { return }
         refreshApps(requested: true)
-        link.control(receipt)
+        link.control(.app(receipt))
     }
 
     private func closeLibrary() {
@@ -312,9 +369,7 @@ struct PreviewBinding {
         libraryTask = Task { [weak self] in
             let entries = await library.scan()
             guard !Task.isCancelled, let self, allowed(), link.authorized else { return }
-            let items = index.replace(entries, request: request)
-            guard let data = try? JSONEncoder().encode(items) else { return }
-            link.control(["t": "apps", "kind": "installed", "msg": String(decoding: data, as: UTF8.self), "t0": request])
+            link.control(.app(.installed(request, index.replace(entries, request: request))))
         }
     }
 
@@ -345,55 +400,18 @@ struct PreviewBinding {
         }
     }
 
-    func perform(_ event: DesktopInput) async {
-        switch (event.t, event.kind) {
-        case ("apps", "installed"):
-            if let request = event.t0 { listInstalled(request) }
-        case ("apps", "dismiss"): closeLibrary()
-        case ("apps", "icon"):
-            guard let request = event.t0, let bundle = event.msg,
-                  let entry = index.resolve(bundle, request: request), let library,
-                  let image = icon(library.icon(entry.url)) else { return }
-            link.control(["t": "apps", "kind": "icon", "msg": bundle, "t0": request, "img": image])
-        case ("apps", "launch"): launch(event)
-        case ("apps", "list"): refreshApps(requested: true, full: event.msg != "cached")
-        case ("apps", "activate"):
-            guard let app = application(event.msg) else { reportActivation(event, success: false); return }
-            let confirmed = await activate(app)
-            reportActivation(event, success: confirmed)
-        case ("appWindows", "list"): listWindows(event.msg ?? "", request: event.t0)
-        case ("appWindows", "watch"):
-            guard let request = event.t0, let ids = event.windowIDs, let bundle = event.msg,
-                  windows.values.first?.0 == bundle else { return }
-            watch(ids, bundle: bundle, request: request)
-        case ("appWindows", "done"): stop()
-        case ("appWindows", "moveHere"):
-            guard let id = event.code, let bundle = event.msg else { return }
-            defer { stop() }
-            var success = false
-            if let catalog, event.generation == catalog.generation,
-               let ids = event.windowIDs, ids.first == id, let app = application(bundle),
-               let (owner, window) = windows[id], owner == bundle,
-               moves.move(ids: ids, bundle: bundle, catalog: catalog) {
-                success = await activate(app, target: (id, window))
-            }
-            if success { refreshApps(requested: true) }
-            if let receipt = WorkspaceReceipt.message(for: event, success: success) { link.control(receipt) }
-        case ("appWindows", "raise"):
-            guard let id = event.code, let bundle = event.msg else { return }
-            defer { stop() }
-            if let (owner, window) = windows[id], owner == bundle, let app = application(bundle) {
-                if await activate(app, target: (id, window)) {
-                    reportActivation(event, success: true)
-                    if let frame = WindowFit.frame(of: window), let catalog,
-                       let id = windowAccess.allowedOwner(of: frame), id != catalog.selected { follow(id) }
-                    return
-                }
-            }
-            if let receipt = WorkspaceReceipt.message(for: event, success: false) { link.control(receipt) }
-        case ("navigation", "press"):
-            guard let data = event.msg?.data(using: .utf8), let press = try? JSONDecoder().decode(NavigationPress.self, from: data) else { return }
+    /// 应用、窗口、导航与旧版启动台消息。回执沿用原记录，按原字段回复手机。
+    func perform(_ message: ViewerMessage, record event: DesktopInput) async {
+        switch message {
+        case .apps(let request): await performApps(request, record: event)
+        case .appWindows(let request): await performWindows(request, record: event)
+        case .navigation(let kind, let payload, let requestID) where kind == "press":
+            guard let data = payload?.data(using: .utf8), let press = try? JSONDecoder().decode(NavigationPress.self, from: data) else { return }
             cancelScan()
+            if let shown = navigation.recalled(press) {
+                pressRecalled(press.id, in: shown, requestID: requestID)
+                return
+            }
             guard let fresh = await scanner.scan(), link.authorized else { return }
             let result: NavigationResult
             if allowed() && permitsFocusedWindow() {
@@ -404,13 +422,70 @@ struct PreviewBinding {
             } else {
                 result = .unavailable
             }
-            record("navigation press=\(result.rawValue)")
-            if let request = event.t0 {
-                link.control(["t": "navigation", "kind": result.rawValue, "t0": request])
-            }
+            reply(result, to: requestID)
             if result != .unavailable { refreshNavigation(force: result != .performed) }
-        case ("media", "launchpad"):
+        case .media(let kind) where kind == "weTypeSettings":
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: WeTypeVoice.bundle) else { return }
+            _ = try? await NSWorkspace.shared.openApplication(at: app.appending(path: "Contents/MacOS/WeTypeSettings.app"),
+                                                              configuration: NSWorkspace.OpenConfiguration())
+        case .media(let kind) where kind == "launchpad":
             NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications", isDirectory: true))
+        default: break
+        }
+    }
+
+    private func performApps(_ request: ViewerMessage.AppsRequest, record event: DesktopInput) async {
+        switch request.kind {
+        case "installed":
+            if let id = request.requestID { listInstalled(id) }
+        case "dismiss": closeLibrary()
+        case "icon":
+            guard let id = request.requestID, let bundle = request.bundle,
+                  let entry = index.resolve(bundle, request: id), let library,
+                  let image = icon(library.icon(entry.url)) else { return }
+            link.control(.app(.icon(id, bundle, image)))
+        case "launch": launch(event)
+        case "list": refreshApps(requested: true, full: request.bundle != "cached")
+        case "activate":
+            guard let app = application(request.bundle) else { reportActivation(event, success: false); return }
+            let confirmed = await activate(app)
+            reportActivation(event, success: confirmed)
+        default: break
+        }
+    }
+
+    private func performWindows(_ request: ViewerMessage.AppWindowsRequest, record event: DesktopInput) async {
+        switch request.kind {
+        case "list": listWindows(request.bundle ?? "", request: request.requestID)
+        case "watch":
+            guard let id = request.requestID, let ids = request.windowIDs, let bundle = request.bundle,
+                  windows.values.first?.0 == bundle else { return }
+            watch(ids, bundle: bundle, request: id)
+        case "done": stop()
+        case "moveHere":
+            guard let id = request.windowID, let bundle = request.bundle else { return }
+            defer { stop() }
+            var success = false
+            if let catalog, event.generation == catalog.generation,
+               let ids = request.windowIDs, ids.first == id, let app = application(bundle),
+               let (owner, window) = windows[id], owner == bundle,
+               moves.move(ids: ids, bundle: bundle, catalog: catalog) {
+                success = await activate(app, target: (id, window))
+            }
+            if success { refreshApps(requested: true) }
+            if let receipt = WorkspaceReceipt.message(for: event, success: success) { link.control(.app(receipt)) }
+        case "raise":
+            guard let id = request.windowID, let bundle = request.bundle else { return }
+            defer { stop() }
+            if let (owner, window) = windows[id], owner == bundle, let app = application(bundle) {
+                if await activate(app, target: (id, window)) {
+                    reportActivation(event, success: true)
+                    if let frame = WindowFit.frame(of: window), let catalog,
+                       let id = windowAccess.allowedOwner(of: frame), id != catalog.selected { follow(id) }
+                    return
+                }
+            }
+            if let receipt = WorkspaceReceipt.message(for: event, success: false) { link.control(.app(receipt)) }
         default: break
         }
     }
@@ -423,12 +498,19 @@ struct PreviewBinding {
         return (window as! AXUIElement)
     }
 
+    /// 正文即将写入或回车即将按下时的前台窗口。
+    func returnTarget() -> ReturnTarget {
+        var target = ReturnTarget(app: NSWorkspace.shared.frontmostApplication?.processIdentifier, window: focusedWindow())
+        target.confirms = target.app.map(Controls.confirmsOnReturn) ?? false
+        return target
+    }
+
     func beginVoiceDictation(id: Int) {
         voiceStop?.cancel()
         let window = focusedWindow()
         let status = window.map { pressDictation(in: $0) } ?? "noMenuItem"
         if status == "started" { voiceWindow = window }
-        link.control(["t": "dictation", "kind": status, "t0": id])
+        link.control(.dictation(requestID: id, state: status))
     }
 
     func endVoiceDictation() {
@@ -493,7 +575,7 @@ struct PreviewBinding {
         return applications.first { $0.bundleIdentifier == bundle }
     }
 
-    private func icon(_ image: NSImage) -> String? {
+    private func icon(_ image: NSImage) -> Data? {
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 72,
             pixelsHigh: 72, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
@@ -502,7 +584,7 @@ struct PreviewBinding {
         NSGraphicsContext.current = ctx
         image.draw(in: CGRect(x: 0, y: 0, width: 72, height: 72))
         NSGraphicsContext.restoreGraphicsState()
-        return rep.representation(using: .png, properties: [:])?.base64EncodedString()
+        return rep.representation(using: .png, properties: [:])
     }
 
     func refreshApps(requested: Bool = false, full: Bool = false) {
@@ -514,31 +596,26 @@ struct PreviewBinding {
             return .init(bundle: id, name: app.localizedName ?? id, pid: app.processIdentifier,
                          front: app.processIdentifier == front)
         }
-        guard let update = roster.update(entries, requested: requested, full: full) else { return }
-        let rows = update.entries.map { entry -> [String: Any] in
-            var row: [String: Any] = ["bundle": entry.bundle, "name": entry.name, "front": entry.front]
-            if update.needsIcon.contains(entry.bundle), let app = running.first(where: { $0.processIdentifier == entry.pid }) {
-                row["icon"] = app.icon.flatMap(icon)
-            }
-            return row
+        // 轮询时只在应用增减后重读 Dock。手机展开应用栏会主动请求，此时取最新排列。
+        if requested || Set(entries.map(\.bundle)) != Set((roster.previous ?? []).map(\.bundle)) {
+            dockItems = dock.read() ?? dockItems
         }
-        list("apps", rows)
-    }
-
-    private func list(_ type: String, _ value: Any) {
-        guard let bytes = try? JSONSerialization.data(withJSONObject: value) else { return }
-        link.control(["t": type, "kind": "list", "msg": String(decoding: bytes, as: UTF8.self)])
+        let ordered = DockOrder.sort(entries, by: dockItems)
+        guard let update = roster.update(ordered, requested: requested, full: full) else { return }
+        let rows = update.entries.map { entry -> DesktopApp in
+            var image: String?
+            if update.needsIcon.contains(entry.bundle), let app = running.first(where: { $0.processIdentifier == entry.pid }) {
+                image = app.icon.flatMap(icon)?.base64EncodedString()
+            }
+            return DesktopApp(bundle: entry.bundle, name: entry.name, icon: image, front: entry.front)
+        }
+        link.control(.app(.apps(rows)))
     }
 
     private func listWindows(_ bundle: String, request: Int?) {
         stop()
-        var rows: [[String: Any]] = []
-        var reply: [String: Any] = ["bundle": bundle]
-        reply["request"] = request
-        defer {
-            reply["windows"] = rows
-            list("appWindows", reply)
-        }
+        var rows: [DesktopWindow] = []
+        defer { link.control(.app(.windows(.init(bundle: bundle, windows: rows, request: request)))) }
         guard let app = application(bundle), AXIsProcessTrusted() else {
             return
         }
@@ -565,8 +642,10 @@ struct PreviewBinding {
                let adjustable = WindowFit.adjustableWindow(window) {
                 movable = moves.offer(adjustable, id: nextID, bundle: bundle, catalog: catalog)
             }
-            rows.append(["id": nextID, "fullScreen": fullScreen, "movable": movable, "title": title, "minimized": minimized, "elsewhere": owner != nil && owner != catalog?.selected,
-                         "front": focused.map { CFEqual($0, window) } ?? false])
+            rows.append(DesktopWindow(id: nextID, title: title, minimized: minimized,
+                                      elsewhere: owner != nil && owner != catalog?.selected,
+                                      front: focused.map { CFEqual($0, window) } ?? false,
+                                      movable: movable, fullScreen: fullScreen))
         }
         if request == nil { watch(Array(windows.keys), bundle: bundle, request: nil) }
     }
@@ -625,14 +704,13 @@ struct PreviewBinding {
             }
             guard sentPictures[id] != picture else { continue }
             sentPictures[id] = picture
-            var packet: [String: Any] = ["t": "appWindows", "kind": picture == nil ? "unavailable" : "picture", "msg": bundle, "code": id]
-            packet["img"] = picture?.base64EncodedString()
-            await link.sendPreview(packet)
+            await link.sendPreview(.app(picture.map { .picture(bundle, id, $0) } ?? .unavailable(bundle, id)))
         }
     }
 
     func stop() {
         cancelScan()
+        recalledPress?.cancel()
         closeLibrary()
         launchTask?.cancel()
         launchTask = nil
@@ -645,6 +723,37 @@ struct PreviewBinding {
         binding = PreviewBinding()
         windows.removeAll()
         moves.clearPreview()
+    }
+
+    /// 应用、窗口、窗口适配与导航消息。返回 true 表示窗口移动记录可能变化，协调者需要重新声明能力。
+    func receive(_ message: ViewerMessage, _ turn: ViewerTurn, allowsOtherDisplays: Bool) async -> Bool {
+        switch message {
+        case .restoreWindows:
+            guard turn.interactive, turn.identified, moves.hasMoves else { return false }
+            windowFit?.restoreMoves(moves)
+            return true
+        case .apps, .appWindows:
+            let moving = if case .appWindows(let request) = message { request.kind == "moveHere" } else { false }
+            // 显示器或权限变化时，仍需结束手机上已发出的操作，不刷新应用或窗口列表。
+            guard turn.interactive, !moving || (turn.identified && allowsOtherDisplays) else {
+                if let receipt = WorkspaceReceipt.message(for: turn.event, success: false) { link.control(.app(receipt)) }
+                return false
+            }
+            await perform(message, record: turn.event)
+            return moving
+        case .fitWindow:
+            if turn.interactive { windowFit?.handle(turn.event) }
+        case .navigation(_, _, let requestID) where !turn.interactive:
+            if let request = requestID {
+                link.control(.navigation(kind: NavigationResult.unavailable.rawValue, payload: nil, requestID: request))
+                record("navigation press=unavailable")
+            }
+        case .navigation, .media:
+            if turn.interactive { await perform(message, record: turn.event) }
+        default:
+            break
+        }
+        return false
     }
 }
 

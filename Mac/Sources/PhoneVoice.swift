@@ -8,10 +8,17 @@ struct WeTypeVoice: Equatable {
     let automatic: Bool
     static let bundle = "com.tencent.inputmethod.wetype"
 
-    static func parse(_ data: Data) -> Self? {
-        guard data.count >= 8 else { return nil }
+    enum Setup: Equatable {
+        case ready(WeTypeVoice)
+        /// 按住说话可用，但麦克风固定选了其他设备，收不到手机的声音。
+        case otherMicrophone
+        case unavailable
+    }
+
+    static func parse(_ data: Data) -> Setup {
+        guard data.count >= 8 else { return .unavailable }
         let length = data.withUnsafeBytes { Int($0.loadUnaligned(as: UInt32.self)) }
-        guard length <= data.count - 4 else { return nil }
+        guard length <= data.count - 4 else { return .unavailable }
         var bytes = data[4..<(4 + length)]
         func number(_ bytes: inout Data) -> Int? {
             var value = 0
@@ -28,10 +35,10 @@ struct WeTypeVoice: Equatable {
             bytes = bytes.dropFirst(n)
             return part
         }
-        guard number(&bytes) != nil else { return nil }
+        guard number(&bytes) != nil else { return .unavailable }
         var settings = [String: Data]()
         while !bytes.isEmpty {
-            guard let name = blob(&bytes), let value = blob(&bytes) else { return nil }
+            guard let name = blob(&bytes), let value = blob(&bytes) else { return .unavailable }
             let key = String(decoding: name, as: UTF8.self)
             switch key {
             case "voicePTTHotKey", "voiceShortcutGlobalEnabled", "voicePTTShortcut_modifiers",
@@ -47,10 +54,10 @@ struct WeTypeVoice: Equatable {
               var codes = settings["voicePTTShortcut_keyCodes"], let json = blob(&codes),
               let keys = try? JSONDecoder().decode([UInt16].self, from: json),
               keys.count == 1, flags(for: keys[0]) != nil,
-              var source = settings["voice.input.preferredDeviceUID.v2"], let uid = blob(&source) else { return nil }
+              var source = settings["voice.input.preferredDeviceUID.v2"], let uid = blob(&source) else { return .unavailable }
         let name = String(decoding: uid, as: UTF8.self)
-        guard name == "__wetype_auto__" || name == MicrophoneDevice.uid else { return nil }
-        return Self(key: keys[0], automatic: name == "__wetype_auto__")
+        guard name == "__wetype_auto__" || name == MicrophoneDevice.uid else { return .otherMicrophone }
+        return .ready(Self(key: keys[0], automatic: name == "__wetype_auto__"))
     }
 
     static func flags(for key: UInt16) -> CGEventFlags? {
@@ -68,7 +75,7 @@ struct WeTypeVoice: Equatable {
 struct PhoneVoiceSource {
     var dictationUID: () -> String?
     var selected: () -> pid_t?
-    var settings: () -> WeTypeVoice?
+    var settings: () -> WeTypeVoice.Setup
     var inputs: (pid_t) -> [AudioDeviceID]?
 
     @MainActor static let local = Self(dictationUID: {
@@ -81,7 +88,7 @@ struct PhoneVoiceSource {
         return NSRunningApplication.runningApplications(withBundleIdentifier: WeTypeVoice.bundle).first?.processIdentifier
     }, settings: {
         let url = URL.applicationSupportDirectory.appendingPathComponent("WeType/mmkv/wetype.settings")
-        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let data = try? Data(contentsOf: url) else { return .unavailable }
         return WeTypeVoice.parse(data)
     }, inputs: { pid in
         var lookup = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyTranslatePIDToProcessObject,
@@ -133,7 +140,7 @@ struct PhoneVoiceSource {
             start = now
             triggered = true
             if mode == .dictate { return .dictate }
-            guard let pid = source.selected(), let config = source.settings(),
+            guard let pid = source.selected(), case .ready(let config) = source.settings(),
                   source.inputs(pid)?.isEmpty != false else { return .stop }
             process = pid
             held = config.key

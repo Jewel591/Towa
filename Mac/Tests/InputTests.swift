@@ -4,6 +4,58 @@ import CoreVideo
 import Synchronization
 
 @Suite struct InputTests {
+    // #81 重现系统已经按住 Command，但会话自身没有对应按键记录的情况。
+    @MainActor @Test func explicitSnapshotOverridesInheritedFlagsOnlyWhenPresent() throws {
+        var sent: [CGEventFlags] = []
+        let input = RemoteInput(post: { sent.append($0.flags) }, now: { 0 })
+        let click = try #require(CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown,
+                                         mouseCursorPosition: .zero, mouseButton: .left))
+        click.flags = [.maskCommand, .maskAlphaShift]
+        input.postPointer(click, modifiers: nil)
+        input.postPointer(click, modifiers: 0)
+        #expect(sent == [[.maskCommand, .maskAlphaShift], .maskAlphaShift])
+    }
+
+    // #81 远端漏掉松键后，普通点击应当释放残留的修饰键，仍按住的右侧键不受影响。
+    @MainActor @Test func pointerReconcilesHeldModifiers() {
+        var sent: [CGEvent] = []
+        let input = RemoteInput(post: { sent.append($0) }, now: { 0 })
+        let area = CGRect(x: 0, y: 0, width: 100, height: 100)
+        for usage in [227, 229, 226, 228] {
+            input.handle(DesktopInput(t: "key", code: usage, down: true), in: area)
+        }
+        sent.removeAll()
+        var click = DesktopInput.pointer("down", .zero)
+        click.mods = 3
+        input.handle(click, in: area)
+        #expect(sent.map(\.type) == [.flagsChanged, .flagsChanged, .leftMouseDown])
+        #expect(Set(sent.dropLast().map { $0.getIntegerValueField(.keyboardEventKeycode) }) == [55, 58])
+        #expect(sent.last?.flags.intersection(InputMapping.modifiers(15)) == [.maskShift, .maskControl])
+        var up = DesktopInput.pointer("up", .zero)
+        up.mods = 0
+        input.handle(up, in: area)
+        #expect(sent.suffix(3).map(\.type) == [.flagsChanged, .flagsChanged, .leftMouseUp])
+        #expect(sent.last?.flags.intersection(InputMapping.modifiers(15)) == [])
+        #expect(input.release().keys == 0)
+    }
+
+    // #81 即使远端没有收到独立按键，鼠标和滚轮也应使用各自的修饰键快照。
+    @MainActor @Test func pointerAndScrollRespectEachSnapshot() {
+        var sent: [CGEvent] = []
+        let input = RemoteInput(post: { sent.append($0) }, now: { 0 })
+        let area = CGRect(x: 0, y: 0, width: 100, height: 100)
+        for (phase, mask) in [("move", 8), ("down", 9), ("drag", 4), ("up", 0)] {
+            var event = DesktopInput.pointer(phase, .zero, button: 1)
+            event.mods = mask
+            input.handle(event, in: area)
+        }
+        input.handle(DesktopInput(t: "scroll", x: 0, y: 0, dy: 1, mods: 6), in: area)
+        #expect(sent.map(\.type) == [.mouseMoved, .rightMouseDown, .rightMouseDragged, .rightMouseUp, .scrollWheel])
+        #expect(sent.map { $0.flags.intersection(InputMapping.modifiers(15)) } ==
+                [.maskCommand, [.maskCommand, .maskShift], .maskAlternate, [], [.maskControl, .maskAlternate]])
+        #expect(input.release().keys == 0)
+    }
+
     // #14 D15 辅助功能已更新焦点时，原空间仍可能显示另一个同尺寸窗口。
     @MainActor @Test func windowActivationWaitsForVisibleTarget() async {
         typealias Geometry = PreviewBinding.Geometry
@@ -285,9 +337,7 @@ import Synchronization
         let move = DesktopInput(t: "appWindows", kind: "moveHere", code: 3, msg: "editor", t0: 49, windowIDs: [3, 4])
         let raise = DesktopInput(t: "appWindows", kind: "raise", code: 3, msg: "editor", t0: 50)
         for (event, success, kind) in [(move, true, "moved"), (move, false, "moveFailed"), (raise, false, "raiseFailed")] {
-            let reply = try #require(WorkspaceReceipt.message(for: event, success: success))
-            let data = try JSONSerialization.data(withJSONObject: reply)
-            let result = try JSONDecoder().decode(DesktopInput.self, from: data)
+            let result = try #require(WorkspaceReceipt.message(for: event, success: success)).record
             #expect(result.t == "appWindows" && result.kind == kind)
             #expect(result.code == event.code && result.msg == event.msg)
             #expect(result.t0 == event.t0)
@@ -301,11 +351,9 @@ import Synchronization
         for kind in ["activate", "launch"] {
             let event = DesktopInput(t: "apps", kind: kind, code: 5, msg: "editor", t0: 73)
             let reply = try #require(WorkspaceReceipt.message(for: event, success: false))
-            #expect(Set(reply.keys) == ["t", "kind", "msg", "t0"])
-            #expect(reply["t"] as? String == "apps")
-            #expect(reply["kind"] as? String == "activateFailed")
-            #expect(reply["msg"] as? String == "editor")
-            #expect(reply["t0"] as? Int == 73)
+            #expect(reply == .activation("editor", 73, false))
+            let record = try JSONSerialization.jsonObject(with: try reply.record.packet().dropFirst()) as? [String: Any]
+            #expect(Set(try #require(record).keys) == ["t", "kind", "msg", "t0"])
         }
         for kind in ["list", "installed", "icon", "dismiss"] {
             let event = DesktopInput(t: "apps", kind: kind, msg: "editor", t0: 73)
@@ -443,6 +491,98 @@ import Synchronization
         #expect(refreshed?.entries == [restarted] && refreshed?.needsIcon == [])
     }
 
+    // 读取超时不能让手机上的回车按钮消失再出现，位置未变时不重复发送。
+    @Test func textFocusIsSentOnlyWhenItChanges() {
+        var feed = TextFocusFeed()
+        let screen = CGRect(x: 1000, y: 0, width: 1000, height: 500)
+        let shared = DesktopDisplay(id: 1, name: "Shared", bounds: screen, scale: 1, main: true)
+        let access = SharedWindowAccess(inventory: DisplayCatalog(items: [shared], selected: 1, generation: 1), permitted: [1])
+        let field = TextFocus.field(CGRect(x: 1250, y: 250, width: 500, height: 100), window: screen)
+        let sent = HostMessage.textFocus(CGRect(x: 0.25, y: 0.5, width: 0.5, height: 0.2))
+        #expect(feed.change(TextFocus.none, in: screen, access: access) == nil)
+        #expect(feed.change(field, in: screen, access: access) == sent)
+        #expect(feed.change(nil, in: screen, access: access) == nil && feed.change(field, in: screen, access: access) == nil)
+        // 文本框变高或移动后更新位置，只露出一部分时按露出的部分计算。
+        #expect(feed.change(.field(CGRect(x: 900, y: 400, width: 600, height: 300), window: screen), in: screen, access: access)
+                == .textFocus(CGRect(x: 0, y: 0.8, width: 0.5, height: 0.2)))
+        // 文本框在另一块显示器上，当前画面里没有可贴的位置。
+        #expect(feed.change(.field(CGRect(x: 0, y: 0, width: 500, height: 100), window: screen), in: screen, access: access) == .textFocus(nil))
+        #expect(feed.change(TextFocus.none, in: screen, access: access) == nil)
+    }
+
+    // #47 窗口主体在未共享的副屏时，跨入主屏的文本框不能上报，已显示的按钮随之消失。
+    @Test func textFocusFollowsWindowSharingPermission() {
+        let main = DesktopDisplay(id: 1, name: "Main", bounds: CGRect(x: 0, y: 0, width: 1000, height: 500), scale: 1, main: true)
+        let side = DesktopDisplay(id: 2, name: "Side", bounds: CGRect(x: 1000, y: 0, width: 1000, height: 500), scale: 1, main: false)
+        var access = SharedWindowAccess(inventory: DisplayCatalog(items: [main, side], selected: 1, generation: 1), permitted: [1])
+        let text = CGRect(x: 900, y: 100, width: 800, height: 100)
+        let mostlySide = TextFocus.field(text, window: CGRect(x: 900, y: 0, width: 900, height: 400))
+        let mostlyMain = TextFocus.field(text, window: CGRect(x: 100, y: 0, width: 1600, height: 400))
+        let sent = HostMessage.textFocus(CGRect(x: 0.9, y: 0.2, width: 0.1, height: 0.2))
+        var feed = TextFocusFeed()
+        #expect(feed.change(mostlySide, in: main.bounds, access: access) == nil)
+        #expect(feed.change(.field(text, window: nil), in: main.bounds, access: access) == nil)
+        #expect(feed.change(mostlyMain, in: main.bounds, access: access) == sent)
+        #expect(feed.change(mostlySide, in: main.bounds, access: access) == .textFocus(nil))
+        access.permitted = [1, 2]
+        #expect(feed.change(mostlySide, in: main.bounds, access: access) == sent)
+    }
+
+    // #47 发送后自动回车只落在写入正文的窗口。期间切换窗口、焦点在按钮上或失去授权时放弃。
+    @MainActor @Test func automaticReturnStaysInTheWindowThatReceivedTheText() async {
+        let first = AXUIElementCreateApplication(1), second = AXUIElementCreateApplication(2)
+        let written = ReturnTarget(app: 1, window: first)
+        func result(_ current: ReturnTarget, permitted: Bool = true) async -> [Bool] {
+            let automatic = AutoReturn(delay: .milliseconds(20))
+            var pressed: [Bool] = []
+            automatic.schedule(for: written, current: { current }, permitted: { permitted }) { pressed.append($0) }
+            #expect(pressed.isEmpty)
+            await automatic.settled()
+            return pressed
+        }
+        #expect(await result(written) == [true])
+        #expect(await result(ReturnTarget(app: 1, window: second)) == [false])
+        #expect(await result(ReturnTarget(app: 2, window: first)) == [false])
+        #expect(await result(ReturnTarget(app: 1, window: first, confirms: true)) == [false])
+        #expect(await result(written, permitted: false) == [false])
+        // 读不到窗口时无法确认落点。
+        #expect(!ReturnTarget(app: 1).accepts(ReturnTarget(app: 1)) && !ReturnTarget().accepts(ReturnTarget()))
+        // 切换应用、点按与断开都排在回车之后，画面反馈不等待。
+        for (type, waits) in [("apps", true), ("appWindows", true), ("pointer", true), ("key", true), ("text", true), ("navigation", true),
+                              ("selectDisplay", true), ("viewerActive", true), ("bye", true), ("ping", false), ("keyframe", false)] {
+            let automatic = AutoReturn(delay: .milliseconds(20))
+            var done = false
+            automatic.schedule(for: written, current: { written }, permitted: { true }) { done = $0 }
+            _ = await automatic.admit(DesktopInput(t: type))
+            #expect(done == waits, "\(type)")
+            await automatic.settled()
+        }
+    }
+
+    @Test func returnIsWithheldFromButtonsAndDialogs() {
+        let window: (String?, String?) = ("AXWindow", "AXStandardWindow")
+        #expect(Controls.confirms([("AXButton", nil), window]))
+        // 存储面板等确认框内的文本框，回车会执行默认按钮。
+        #expect(Controls.confirms([("AXTextField", nil), ("AXSheet", nil), window]))
+        #expect(Controls.confirms([("AXTextField", nil), ("AXWindow", "AXDialog")]))
+        #expect(Controls.confirms([("AXWindow", "AXDialog")]))
+        #expect(!Controls.confirms([]))
+        for role in ["AXTextArea", "AXTextField", "AXWebArea", "AXGroup", "AXWindow", nil] {
+            #expect(!Controls.confirms([(role, nil), window]))
+        }
+    }
+
+    // 手机应用栏与 Mac 的 Dock 顺序一致，Dock 中没有的应用排在最后并保持原有先后。
+    @Test func runningAppsFollowDockOrder() {
+        func entry(_ bundle: String, _ pid: pid_t) -> RunningApps.Entry {
+            .init(bundle: bundle, name: bundle, pid: pid, front: false)
+        }
+        let running = [entry("helper", 1), entry("chrome", 2), entry("finder", 3), entry("other", 4), entry("xcode", 5)]
+        let dock = ["finder", "mail", "xcode", "chrome", "xcode"]
+        #expect(DockOrder.sort(running, by: dock).map(\.bundle) == ["finder", "xcode", "chrome", "helper", "other"])
+        #expect(DockOrder.sort(running, by: []) == running)
+    }
+
     // #14 G04 后台主机发出激活请求后，系统仍可能把焦点留在原应用。
     @MainActor @Test func backgroundActivationRecoversOnlyWhileUnconfirmed() async {
         var attempts = 0
@@ -554,6 +694,127 @@ import Synchronization
         let restored = try #require(result)
         #expect(restored.items == initial.items)
         #expect(restored.token != initial.token)
+    }
+
+    // 侧边栏按钮不受其余导航扫描不完整影响，位置变化要重发，状态变化后旧点按作废。
+    @Test func sidebarToggleWorksWithoutOtherControls() throws {
+        for name in ["Hide sidebar", "Show sidebar", "Seitenleiste ausblenden", "Masquer la barre latérale", "サイドバーを表示", "사이드바 숨기기", "隐藏侧边栏"] {
+            #expect(SidebarToggle.identify(name))
+        }
+        #expect(!SidebarToggle.identify("New session") && !SidebarToggle.identify("Search"))
+        let window = AXUIElementCreateApplication(getpid()), screen = CGRect(x: -100, y: 0, width: 1000, height: 500)
+        func controls(_ label: String, x: CGFloat = 0, reason: NavigationEmptyReason? = .scanLimit) -> Controls {
+            var result = Controls(window: window, reason: reason)
+            result.sidebar = SidebarToggle(label: label, frame: CGRect(x: x, y: 50, width: 50, height: 25))
+            result.buttons[SidebarToggle.id] = window
+            return result
+        }
+        var feed = NavigationFeed()
+        let first = feed.publish(controls("Hide sidebar"), force: true, screen: screen)
+        #expect(first?.sidebar?.frame == CGRect(x: 0.1, y: 0.1, width: 0.05, height: 0.05))
+        let press = NavigationPress(token: try #require(first).token, id: SidebarToggle.id)
+        #expect(feed.perform(press, fresh: controls("Hide sidebar", reason: .noMatches)) { _ in true } == .performed)
+        #expect(feed.perform(press, fresh: controls("Show sidebar")) { _ in Issue.record("stale"); return true } == .stale)
+        #expect(feed.perform(press, fresh: Controls(window: window)) { _ in Issue.record("gone"); return true } == .stale)
+        let moved = feed.publish(controls("Hide sidebar", x: 100), force: false, screen: screen)
+        #expect(moved?.sidebar?.frame.minX == 0.2)
+    }
+
+    // Claude 内置浏览器的后台标签页排在主界面之前，曾被当作主界面读取，映射栏因此消失。
+    @Test func navigationIgnoresPagesOpenedInTheBuiltInBrowser() {
+        let tab = CGRect(x: 242, y: 31, width: 1024, height: 768), main = CGRect(x: 242, y: 31, width: 2318, height: 1320)
+        #expect(Controls.mainPages([tab, tab, main]) == [2])
+        #expect(Controls.mainPages([main]) == [0])
+        #expect(Controls.mainPages([]).isEmpty)
+    }
+
+    @Test(arguments: [("Show sidebar", true), ("Hide sidebar", false), ("显示侧边栏", true), ("隐藏侧边栏", false), ("显示/隐藏侧边栏", false),
+                      ("サイドバーを表示", true), ("サイドバーを非表示", false), ("사이드바 숨기기", false), ("Seitenleiste einblenden", true), ("Toggle sidebar", false)])
+    func sidebarNameTellsWhetherItIsCollapsed(name: String, collapsed: Bool) {
+        #expect(SidebarToggle(label: name, frame: .zero).collapsed == collapsed)
+    }
+
+    /// 模拟应用：折叠时只剩侧边栏按钮，切换模式后选中项随之变化。
+    @MainActor private final class FakeSidebar {
+        let window = AXUIElementCreateApplication(getpid())
+        let elements = ["sidebar": AXUIElementCreateApplication(1), "chat": AXUIElementCreateApplication(2), "code": AXUIElementCreateApplication(3)]
+        var collapsed = true, selected = "chat", missing = Set<String>(), pressed: [String] = []
+
+        func scan() -> Controls {
+            var result = Controls(window: window, reason: collapsed ? .noMatches : nil)
+            result.app = "claude"
+            result.sidebar = SidebarToggle(label: collapsed ? "Show sidebar" : "Hide sidebar", frame: .zero)
+            result.buttons["sidebar"] = elements["sidebar"]
+            guard !collapsed else { return result }
+            for id in ["chat", "code"] where !missing.contains(id) {
+                result.items.append(NavigationItem(id: id, label: id, selected: id == selected))
+                result.buttons[id] = elements[id]
+            }
+            return result
+        }
+
+        func press(_ element: AXUIElement) -> Bool {
+            guard let id = elements.first(where: { $0.value == element })?.key else { return false }
+            pressed.append(id)
+            if id == "sidebar" { collapsed.toggle() } else { selected = id }
+            return true
+        }
+    }
+
+    @MainActor @Test func collapsedSidebarKeepsItsButtonsAcrossRestarts() throws {
+        let app = FakeSidebar()
+        var stored: Data?
+        let memory = NavigationMemory(load: { nil }, save: { stored = $0 })
+        #expect(memory.recall(app.scan()).items.isEmpty)
+        app.collapsed = false
+        let glyph = Data(repeating: 1, count: 48 * 48)
+        memory.remember(app.scan(), glyphs: ["chat": glyph])
+        memory.remember(app.scan())
+        app.collapsed = true
+        let restarted = NavigationMemory(load: { stored })
+        let recalled = restarted.recall(app.scan())
+        #expect(recalled.items.map(\.id) == ["chat", "code"] && recalled.recalled && recalled.reason == nil)
+        #expect(restarted.glyphs(for: recalled) == ["chat": glyph])
+        // 侧边栏展开但没有可识别的按钮时，不能用旧记录代替。
+        app.collapsed = false
+        app.missing = ["chat", "code"]
+        var empty = app.scan()
+        empty.reason = .noMatches
+        #expect(restarted.recall(empty).items.isEmpty)
+
+        app.collapsed = true
+        var feed = NavigationFeed()
+        let published = feed.publish(recalled)
+        let token = try #require(published).token
+        #expect(feed.recalled(NavigationPress(token: token, id: "code")) != nil)
+        #expect(feed.recalled(NavigationPress(token: token, id: SidebarToggle.id)) == nil)
+        #expect(feed.recalled(NavigationPress(token: UUID(), id: "code")) == nil)
+    }
+
+    @MainActor @Test func recalledButtonOpensSidebarPressesAndCollapsesAgain() async {
+        func run(_ app: FakeSidebar) async -> (Controls?, [NavigationResult]) {
+            var results: [NavigationResult] = []
+            let settled = await RecalledPress(id: "code", window: app.window, scan: { app.scan() }, press: { app.press($0) },
+                                              pause: {}, report: { results.append($0) }).run()
+            return (settled, results)
+        }
+        let app = FakeSidebar()
+        let (settled, results) = await run(app)
+        #expect(app.pressed == ["sidebar", "code", "sidebar"] && app.collapsed && results == [.performed])
+        #expect(settled?.items.first { $0.id == "code" }?.selected == true)
+
+        // 按钮已不存在时如实返回，并恢复折叠。
+        let changed = FakeSidebar()
+        changed.missing = ["code"]
+        let (left, stale) = await run(changed)
+        #expect(left?.items.map(\.id) == ["chat"])
+        #expect(changed.pressed == ["sidebar", "sidebar"] && changed.collapsed && stale == [.stale])
+
+        // 用户已在 Mac 上展开时只点按，不替用户折叠。
+        let open = FakeSidebar()
+        open.collapsed = false
+        let (_, direct) = await run(open)
+        #expect(open.pressed == ["code"] && !open.collapsed && direct == [.performed])
     }
 
     @Test func navigationRepliesDistinguishChangedControlsAndFailedPresses() throws {
@@ -675,7 +936,7 @@ import Synchronization
         #expect(SelectionReply.read(allowed: visible) { visible = false; return "private" } == .unavailable)
         let denied = SelectionReply.read(allowed: false) { calls += 1; return "sensitive" }
         #expect(calls == 0 && denied == .unavailable)
-        #expect(denied.message(id: 1)["msg"] == nil)
+        #expect(denied.message(id: 1) == .selection(requestID: 1, result: "unavailable", text: nil))
         #expect(SelectionReply.read(allowed: true) { "" } == .unavailable)
         #expect(SelectionReply.read(allowed: true) { nil } == .unavailable)
     }
@@ -683,11 +944,10 @@ import Synchronization
     @Test func exactBytesAndMultilineWhitespaceArePreserved() {
         let text = "  你好\n" + String(repeating: "a", count: DesktopInput.textByteLimit - 9)
         let allowed = SelectionReply.read(allowed: true) { text }
-        #expect(allowed.message(id: 3)["msg"] as? String == text)
-        #expect(allowed.message(id: 3)["t0"] as? Int == 3)
+        #expect(allowed.message(id: 3) == .selection(requestID: 3, result: "text", text: text))
         let oversized = SelectionReply.read(allowed: true) { text + "文" }
         #expect(oversized == .oversized)
-        #expect(oversized.message(id: 3)["msg"] == nil)
+        #expect(oversized.message(id: 3) == .selection(requestID: 3, result: "oversized", text: nil))
     }
 }
 
@@ -736,8 +996,7 @@ extension InputTests {
         let point = CGPoint(x: -720, y: 125)
         let sample = cursor.change(at: point, bounds: bounds, now: now)
         let first = try #require(sample)
-        let message = try JSONDecoder().decode(DesktopInput.self, from: JSONSerialization.data(withJSONObject: first))
-        #expect(message.x == 0.5 && message.y == 0.25)
+        #expect(first.x == 0.5 && first.y == 0.25)
         let stationary = cursor.change(at: point, bounds: bounds, now: now)
         #expect(stationary == nil)
         cursor.posted(4, at: now)
@@ -745,7 +1004,7 @@ extension InputTests {
         #expect(early == nil)
         let moved = cursor.change(at: .zero, bounds: bounds, now: now + .milliseconds(75))
         let left = try #require(moved)
-        #expect(left["visible"] as? Bool == false && left["x"] == nil && left["t0"] as? Int == 4)
+        #expect(left.visible == false && left.x == nil && left.sequence == 4)
         let outside = cursor.change(at: CGPoint(x: 55, y: 18), bounds: bounds, now: now + .seconds(1))
         #expect(outside == nil)
     }

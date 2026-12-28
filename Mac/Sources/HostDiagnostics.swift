@@ -65,6 +65,8 @@ struct FrameDurations {
 }
 
 struct VideoDurations {
+    /// 画面进入编码队列到开始编码。
+    var waiting = FrameDurations()
     var encoding = FrameDurations()
     var delivery = FrameDurations()
     /// delivery 的三段拆分。dispatch 从编码队列封装完视频包起，到进入主线程发布闭包止，含主线程排队；
@@ -73,8 +75,11 @@ struct VideoDurations {
     var dispatch = FrameDurations()
     var seal = FrameDurations()
     var drain = FrameDurations()
+    /// 雷雳无损条带的生成耗时与数据量。两者的张数就是无损画面数，其余画面走视频。
+    var bands = FrameDurations()
+    var bandBytes = 0, bandPeak = 0
     var summary: String {
-        "encode \(encoding.summary) delivery \(delivery.summary) dispatch \(dispatch.summary) seal \(seal.summary) drain \(drain.summary)"
+        "bands \(bands.summary) bandBytes \(bandBytes) bandPeak \(bandPeak) wait \(waiting.summary) encode \(encoding.summary) delivery \(delivery.summary) dispatch \(dispatch.summary) seal \(seal.summary) drain \(drain.summary)"
     }
 }
 
@@ -152,6 +157,12 @@ struct LinkLifetime {
 
         var endsAtMac: Bool {
             self == .hostEnded || self == .sharingStopped || self == .accessRevoked
+        }
+
+        /// 已认证的连接结束时发给手机的通知。旧版手机仍按 endedAtMac 结束，不会把未知原因当成网络故障。
+        var notice: HostMessage? {
+            if endsAtMac { return .endedAtMac(reason: self == .hostEnded ? nil : rawValue) }
+            return self == .captureDenied ? .captureDenied : nil
         }
     }
     var stage = Stage.handshake
@@ -249,17 +260,16 @@ struct VideoWorkload {
     mutating func written(at now: Int) { writing.finish(at: now) }
     mutating func supersede() { replaced += 1 }
 
-    mutating func pong(_ id: Int, at now: Int) -> [String: Any] {
+    mutating func pong(_ id: Int, at now: Int) -> HostMessage.Pong {
         defer { replaced = 0 }
-        var result: [String: Any] = ["t": "pong", "t0": id, "encodeMS": encoding.sample(at: now),
-                                     "writeMS": writing.sample(at: now), "replaced": replaced]
-        result["captureState"] = captureState?.rawValue
+        var result = HostMessage.Pong(sentAt: id, encodeMS: encoding.sample(at: now), writeMS: writing.sample(at: now),
+                                      replaced: replaced, captureState: captureState?.rawValue)
         defer { previous = (now, capturedFrames, encodedFrames) }
         // 同一编码器的两个采样点才能计算速率。补帧增加编码数，不增加源帧数。
         if let previous, now > previous.time {
             let seconds = Double(now - previous.time) / 1_000_000
-            result["captureFPS"] = Double(capturedFrames - previous.captured) / seconds
-            result["encodeFPS"] = Double(encodedFrames - previous.encoded) / seconds
+            result.captureFPS = Double(capturedFrames - previous.captured) / seconds
+            result.encodeFPS = Double(encodedFrames - previous.encoded) / seconds
         }
         return result
     }

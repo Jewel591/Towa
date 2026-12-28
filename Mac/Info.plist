@@ -31,6 +31,6 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Allow your iPhone or iPad to find and connect to this Mac.</string>
+	<string>Find other Macs and let your devices connect to this Mac.</string>
 </dict>
 </plist>

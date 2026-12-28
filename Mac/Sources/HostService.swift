@@ -36,8 +36,6 @@ import os
     private let now: () -> Date
     private let clock: @Sendable () -> ContinuousClock.Instant
     private let cursorPosition: () -> CGPoint?
-    private var cursorTask: Task<Void, Never>?
-    private var cursor = CursorReport()
     private(set) var currentViewer: String?
     private var timeline = HostTimeline()
     private var began: ContinuousClock.Instant?
@@ -92,33 +90,19 @@ import os
     private var sampling: StreamSampling?
     private let resources: () -> ProcessResources
     private var viewerPause = ViewerPause()
-    private var pictureReady = false
-    private var firstInput = false
     private var advertisedAccess: String?
+    /// 允许控制时声明的能力，顺序与旧版相同。
+    private static let controlCapabilities: [HostCapability] = [
+        .control, .textReceipt, .navigation, .navigationReceipt, .apps, .appShortcuts, .symbolKeys, .macShortcuts,
+        .activationReceipt, .windows, .windowReceiptIDs, .livePreviews, .fitWindow, .followWindow, .windowScale,
+        .selection, .caret, .textSubmit,
+    ]
     private let outputDevice: () -> SoundRoute.Output?
-    private var soundRoute: SoundRoute?
-    private var soundRequest: Int? {
-        didSet {
-            if oldValue == nil && soundRequest != nil {
-                soundRoute = SoundRoute(outputDevice())
-            } else if oldValue != nil && soundRequest == nil, var route = soundRoute {
-                _ = route.observe(outputDevice())
-                record(route.summary)
-                soundRoute = nil
-            }
-        }
-    }
-    private var reducedBitrate = false
-    /// 新版手机逐级降档后的目标。切屏重建编码器时沿用。
-    private var videoLadder: VideoLadder?
     private let device: () -> MicrophoneDevice?
-    private var mic: MicrophoneBridge?
-    private var micMonitor: Task<Void, Never>?
     var allowsMic = false { didSet { updateAccess() } }
-    var microphoneInstalled: Bool { device() != nil }
-    var microphoneInUse: Bool { mic != nil }
+    var microphoneInstalled: Bool { audio.microphoneInstalled }
+    var microphoneInUse: Bool { audio.microphoneInUse }
     private let phoneVoice: PhoneVoiceSource?
-    private var speech: PhoneVoice?
     private let usageFeed: UsageFeed?
     var allowsUsage = false { didSet { updateAccess() } }
     var allowsSound = false {
@@ -136,7 +120,7 @@ import os
     private var replacement: HostLink?
     private let screens: @MainActor () async throws -> HostScreens
     private let primaryDisplay: @MainActor () -> UInt32?
-    private var capture: (any HostCapture)?
+    private(set) var capture: (any HostCapture)?
     private var route = DisplayRoute()
     private var streamHello: DesktopInput?
     private var changeTask: Task<Void, Never>?
@@ -151,20 +135,27 @@ import os
     private var pendingLayout: WindowLayoutGrace?
     private var layoutTimeout: Task<Void, Never>?
     private var resumeSelection = false
-    private var caret = CaretBinding<CaretTarget>()
     private let caretTarget: (String?) -> CaretTarget?
 
-    @discardableResult private func releaseInput(cancelDraft: Bool = true) -> (keys: Int, buttons: Int) {
-        caret = CaretBinding()
-        return input.release(cancelDraft: cancelDraft)
-    }
-
     private let navigationScan: @Sendable () -> Controls
+    private let navigationMemory: NavigationMemory
+    private let textFocus: @Sendable () -> TextFocus?
     private let selection: () -> String?
     private let focused: () -> WindowFit.Window?
     private let geometry: (CGRect) -> WindowFitGeometry?
     private let library: ApplicationLibrary?
-    private var workspace: Workspace?
+    private(set) var workspace: Workspace?
+    var displaySwitching: Bool { route.switching }
+
+    // 领域处理器各自保存本领域的状态。连接、暂停、显示器代次与控制权由本类判断后传入。
+    private lazy var video = VideoHandler { [weak self] in self?.record($0, as: $1) }
+    private lazy var audio = AudioHandler(session: self, input: input, device: device, phoneVoice: phoneVoice,
+                                          outputDevice: outputDevice, clock: clock,
+                                          record: { [weak self] in self?.record($0) },
+                                          changed: { [weak self] in self?.changed() })
+    private lazy var inputs = InputHandler(session: self, input: input, selection: selection, caretTarget: caretTarget,
+                                           cursorPosition: cursorPosition, clock: clock,
+                                           record: { [weak self] in self?.record($0) })
     private var monitor: Task<Void, Never>?
     private let activity: HostActivity
     private(set) var state = State.stopped {
@@ -174,10 +165,55 @@ import os
         }
     }
     var changed: () -> Void = {}
+    var viewerAdmission: () -> Bool = { true }
+    var isViewing: () -> Bool = { false }
+    /// 本机能否在连接时提供 5K 屏。写入广播，观看端据此请求。
+    var offersDesktop = false
+    var desktopID: () -> UInt32? = { nil }
+    var prepareDesktop: () async -> UInt32? = { nil }
+    var releaseDesktop: () -> Void = {}
+    /// 收回上一会话留下的 5K 屏，返回是否收回过。
+    var reclaimDesktop: () async -> Bool = { false }
+    /// 一块屏幕的壁纸小图，读不到时为空。
+    var wallpaper: (UInt32) async -> Data? = { _ in nil }
+    private var wallpaperRead: Task<Void, Never>?
+    var cableInterfaces: @Sendable () async -> Set<String> = { [] }
+    private var pinnedScreen: UInt32?
+    private var displayActivity: NSObjectProtocol?
+
+    /// 新建的 5K 屏要稍后才铺上壁纸，读不到时隔一秒再试。
+    private func sendWallpaper(to peer: HostLink) {
+        guard let id = route.catalog?.selected else { return }
+        wallpaperRead?.cancel()
+        wallpaperRead = Task { [weak self, weak peer] in
+            for _ in 0..<5 {
+                let picture = await self?.wallpaper(id)
+                guard !Task.isCancelled, let self, let peer, self.link === peer, self.route.catalog?.selected == id else { return }
+                if let picture {
+                    peer.control(record: DesktopUpdate(t: MacDesktop.wallpaper, img: picture))
+                    self.record("wallpaper sent bytes=\(picture.count)")
+                    return
+                }
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            }
+        }
+    }
+
+    private func visibleDesktop(_ visible: Bool) {
+        if let displayActivity {
+            ProcessInfo.processInfo.endActivity(displayActivity)
+            self.displayActivity = nil
+        }
+        if visible {
+            displayActivity = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled],
+                reason: "Visible Mac desktop")
+        }
+    }
     var captureRevoked: () -> Void = {}
     var port: UInt16? { listener?.port?.rawValue }
     var sharing: Bool { listener != nil }
     var busy: Bool { link != nil }
+    var refusesConnections = false
     private let requestedName: String
     private let model: String
     private var publication: HostPublication?
@@ -186,7 +222,8 @@ import os
 
     init(store: CredentialStore, activity: HostActivity, input: RemoteInput, name: String, model: String = "Mac", now: @escaping () -> Date, captureAllowed: @escaping () -> Bool, trusted: @escaping () -> Bool, pin: @escaping () -> String,
          device: @escaping () -> MicrophoneDevice?, selection: @escaping () -> String?,
-         navigationScan: @escaping @Sendable () -> Controls = { Controls(window: nil, reason: .unsupportedApp) },
+         navigationScan: @escaping @Sendable () -> Controls = { Controls(window: nil, reason: .unsupportedApp) }, navigationMemory: NavigationMemory = NavigationMemory(),
+         textFocus: @escaping @Sendable () -> TextFocus? = { nil },
          caretTarget: @escaping (String?) -> CaretTarget? = { _ in nil }, focused: @escaping () -> WindowFit.Window?, geometry: @escaping (CGRect) -> WindowFitGeometry?,
          resources: @escaping () -> ProcessResources, library: ApplicationLibrary? = nil, usage: CodexUsageSource? = nil, phoneVoice: PhoneVoiceSource? = nil, outputDevice: @escaping () -> SoundRoute.Output? = { nil },
          screens: @escaping @MainActor () async throws -> HostScreens = { throw LinkError.missingVideo },
@@ -204,6 +241,8 @@ import os
         self.clock = clock
         self.device = device
         self.navigationScan = navigationScan
+        self.navigationMemory = navigationMemory
+        self.textFocus = textFocus
         self.selection = selection
         self.caretTarget = caretTarget
         self.focused = focused
@@ -235,6 +274,12 @@ import os
         listen(preferred: true)
     }
 
+    private var advertisement: NWListener.Service {
+        var record = ["model": model, "protocol": String(DesktopVersions.supported.maximum)]
+        if offersDesktop { record[MacDesktop.highResolution] = "1" }
+        return NWListener.Service(name: requestedName, type: "_towa._tcp", domain: "local.", txtRecord: NWTXTRecord(record))
+    }
+
     private func listen(preferred: Bool) {
         guard listener == nil else { return }
         state = .starting
@@ -254,8 +299,7 @@ import os
             let port = preferred ? NWEndpoint.Port(rawValue: DirectAddress.defaultPort)! : .any
             let server = try NWListener(using: NWParameters(tls: nil, tcp: tcp), on: port)
             listener = server
-            server.service = NWListener.Service(name: requestedName, type: "_towa._tcp", domain: "local.",
-                                                txtRecord: NWTXTRecord(["model": model, "protocol": String(DesktopVersions.supported.maximum)]))
+            server.service = advertisement
             server.serviceRegistrationUpdateHandler = { [weak self, weak server] change in
                 Task { @MainActor in
                     guard let self, let server, self.listener === server,
@@ -301,62 +345,6 @@ import os
         }
     }
 
-    private func endMic(failed: Bool = false) {
-        micMonitor?.cancel()
-        micMonitor = nil
-        guard let mic else { return }
-        self.mic = nil
-        if let key = speech?.held { input.voiceKey(key, down: false) }
-        speech = nil
-        workspace?.endVoiceDictation()
-        record(mic.diagnostics())
-        if !mic.stop() { record("mic restore failed") }
-        link?.control(["t": "mic", "t0": mic.request, "kind": failed ? "failed" : "off"])
-        changed()
-    }
-
-    private func startMic(id: Int, peer: HostLink, mode: PhoneVoice.Mode?) {
-        guard mic == nil, canControl, allowsMic, let device = device(),
-              let bridge = try? MicrophoneBridge(device: device, request: id) else {
-            peer.control(["t": "mic", "t0": id, "kind": "failed"])
-            return
-        }
-        mic = bridge
-        if let mode {
-            guard let phoneVoice else { endMic(failed: true); return }
-            speech = PhoneVoice(mode, source: phoneVoice, now: clock())
-        }
-        changed()
-        micMonitor = Task { [weak self, weak peer, weak bridge] in
-            while !Task.isCancelled {
-                guard let self, let peer, let bridge, self.link === peer, self.mic === bridge else { return }
-                do {
-                    if let speech = self.speech {
-                        guard self.workspace?.permitsFocusedWindow() == true && !self.route.switching else {
-                            self.endMic(failed: true)
-                            return
-                        }
-                        switch speech.step(now: self.clock(), decoded: bridge.decoded, device: bridge.deviceID,
-                                           isDefault: bridge.selected, consuming: bridge.consuming) {
-                        case .wait: break
-                        case .dictate: self.workspace?.beginVoiceDictation(id: id)
-                        case .hold(let key): self.input.voiceKey(key, down: true)
-                        case .stop:
-                            self.record("voice input unavailable or ended")
-                            self.endMic(failed: true)
-                            return
-                        }
-                    }
-                    if let wanted = try bridge.demand(voice: self.speech != nil) {
-                        self.record(wanted ? "mic consumer ready" : "mic waiting")
-                        peer.control(["t": "mic", "t0": id, "kind": wanted ? "on" : "waiting"])
-                    }
-                } catch { self.endMic(failed: true); return }
-                do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-            }
-        }
-    }
-
     private func updateAccess() {
         let allowed = canControl
         if !allowed { restorePendingLayout() }
@@ -365,66 +353,47 @@ import os
             usageFeed?.update(enabled: allowed && allowsUsage && streamHello?.usageSubtitle == true,
                               at: clock(), now: now()) { [weak self, weak link] usage in
                 guard let self, let link, self.link === link, link.authorized else { return }
-                var reply: [String: Any] = ["t": "codexUsage"]
+                var text: String?
                 if let usage, self.canControl, self.allowsUsage, let data = try? JSONEncoder().encode(usage) {
-                    reply["msg"] = String(decoding: data, as: UTF8.self)
+                    text = String(decoding: data, as: UTF8.self)
                 }
-                link.control(reply)
+                link.control(.codexUsage(text))
             }
         }
         let sound = allowsSound && capture?.soundAvailable == true
-        var access = allowed ? "control,textReceipt,navigation,navigationReceipt,apps,appShortcuts,symbolKeys,macShortcuts,activationReceipt,windows,windowReceiptIDs,livePreviews,fitWindow,followWindow,windowScale,selection,caret" : "viewOnly"
-        access += ",viewerPause"
-        if allowed, workspace?.moves.hasMoves == true { access += ",restoreWindows" }
-        if sound { access += ",sound" }
+        var capabilities: [HostCapability] = allowed ? Self.controlCapabilities : [.viewOnly]
+        capabilities.append(.viewerPause)
+        if allowed, workspace?.moves.hasMoves == true { capabilities.append(.restoreWindows) }
+        if sound { capabilities.append(.sound) }
         let micAllowed = allowed && allowsMic && microphoneInstalled
-        if allowed && library != nil { access += ",appLibrary" }
-        if allowed, let phoneVoice {
-            access += ",phoneVoice"
-            if phoneVoice.selected() != nil { access += ",weType" }
-            if micAllowed && phoneVoice.dictationUID() == MicrophoneDevice.uid { access += ",phoneDictation" }
+        if allowed && library != nil { capabilities.append(.appLibrary) }
+        if allowed, let phoneVoice = audio.phoneVoice {
+            capabilities.append(.phoneVoice)
+            if phoneVoice.selected() != nil {
+                capabilities.append(.weType)
+                if phoneVoice.settings() == .otherMicrophone { capabilities.append(.weTypeMicrophone) }
+            }
+            if micAllowed && phoneVoice.dictationUID() == MicrophoneDevice.uid { capabilities.append(.phoneDictation) }
         }
-        if micAllowed { access += ",micDemand" }
-        else { endMic() }
+        if micAllowed { capabilities.append(.micDemand) }
+        else { audio.endMic() }
+        let access = HostCapability.list(capabilities) + (streamHello?.macDesktop == true ? ",\(MacDesktop.available),\(MacDesktop.wallpaper)" : "")
+            + (streamHello?.macDesktop == true && streamHello?.cableOnly == true ? ",\(MacDesktop.visibility)" : "")
         guard advertisedAccess != access else { return }
         advertisedAccess = access
-        if !sound, soundRequest != nil {
-            soundRequest = nil
-            capture?.setSound(nil, opus: false) { _ in }
+        if !sound, audio.stopSound(on: capture) {
             record("sound disabled")
         }
         if !allowed {
-            stopCursor()
+            inputs.stopCursor()
             fit?.restore()
             workspace?.moves.restore()
-            releaseInput()
+            inputs.release()
             workspace?.suspendNavigation()
             workspace?.stop()
         }
-        link.control(["t": "capabilities", "msg": access])
+        link.control(.capabilities(access))
         changed()
-    }
-
-    private func stopCursor() {
-        cursorTask?.cancel()
-        cursorTask = nil
-        cursor = CursorReport()
-    }
-
-    private func syncCursor(_ enabled: Bool, peer: HostLink, bounds: CGRect, sequence: Int) {
-        stopCursor()
-        guard enabled else { return }
-        cursor.sequence = sequence
-        cursorTask = Task { [weak self, weak peer] in
-            while !Task.isCancelled {
-                guard let self, let peer, self.link === peer else { return }
-                if self.canControl, !self.route.switching, let point = self.cursorPosition(),
-                   let update = self.cursor.change(at: point, bounds: bounds, now: self.clock()) {
-                    peer.control(update)
-                }
-                do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
-            }
-        }
     }
 
     private func counters(_ peer: HostLink, timings: VideoDurations?, at now: ContinuousClock.Instant, reading: ProcessResources) -> String {
@@ -456,7 +425,7 @@ import os
     private func finishLayout(atMac: Bool) {
         if atMac { restorePendingLayout() }
         defer { fit = nil; resumeSelection = false }
-        guard !atMac, let peer = link, peer.lifetime.canResumeLayout, pictureReady, !route.switching,
+        guard !atMac, let peer = link, peer.lifetime.canResumeLayout, video.pictureShown, !route.switching,
               let owner = peer.viewer, let id = streamHello?.layoutID, id.utf8.count == 12,
               let display = route.catalog?.current, let fit, let moves = workspace?.moves,
               canControl, fit.hasLayout || moves.hasMoves || !display.main else {
@@ -489,19 +458,21 @@ import os
     func disconnect() { disconnect(reason: .hostEnded) }
 
     private func disconnect(reason: LinkLifetime.Reason) {
+        visibleDesktop(false)
+        pinnedScreen = nil
+        releaseDesktop()
         viewerPause = ViewerPause()
         usageFeed?.update(enabled: false, at: clock(), now: now()) { _ in }
-        stopCursor()
+        inputs.stopCursor()
         replacement?.close()
         replacement = nil
-        endMic()
+        audio.endMic()
         changeTask?.cancel()
         changeTask = nil
-        reducedBitrate = false
-        videoLadder = nil
+        video.resetBitrate()
         monitor?.cancel()
         monitor = nil
-        soundRequest = nil
+        audio.forgetSound()
         if let link {
             recordStream()
             link.lifetime.finish(reason)
@@ -526,7 +497,7 @@ import os
         }
         advertisedAccess = nil
         link = nil
-        releaseInput()
+        inputs.release()
         workspace?.stop()
         workspace = nil
         capture?.stop()
@@ -576,7 +547,8 @@ import os
     }
 
     private func canPublish(_ generation: Int) -> Bool {
-        !viewerPause.paused && route.permitsOutput(generation, allowOthers: allowsOtherDisplays, primary: primaryDisplay)
+        if let pinnedScreen, route.switching || desktopID() != pinnedScreen { return false }
+        return !viewerPause.paused && route.permitsOutput(generation, allowOthers: allowsOtherDisplays, granted: pinnedScreen, primary: primaryDisplay)
     }
 
     func displaysChanged(requested: UInt32? = nil) {
@@ -585,7 +557,7 @@ import os
         if let requested { requestedDisplay = requested }
         route.beginChange()
         workspace?.stop()
-        releaseInput()
+        inputs.release()
         revision &+= 1
         guard changeTask == nil else { return }
         changeTask = Task { [weak self, weak peer] in
@@ -608,16 +580,28 @@ import os
                 guard link === peer else { return }
                 guard checkCaptureAccess() else { return }
                 record("display change failed")
-                peer.close(reason: .displayChangeFailed)
+                // 5K 屏不可用就结束会话。只断开连接会被观看端当成网络中断，重连后又会新建一块屏幕。
+                if pinnedScreen != nil { refuse("display", to: peer) } else { peer.close(reason: .displayChangeFailed) }
             }
         }
+    }
+
+    /// 告知观看端要求的屏幕或线路不可用，并结束连接。
+    private func refuse(_ kind: String, to peer: HostLink) {
+        peer.control(record: DesktopUpdate(t: "desktopUnavailable", kind: kind))
+        peer.close(reason: .sharingStopped)
     }
 
     private func configure(_ content: HostScreens, requested: UInt32?, hello: DesktopInput, peer: HostLink,
                            resuming: WindowLayoutGrace.Layout? = nil) async throws {
         let negotiated = hello.kind == "physicalDisplays"
-        let available = content.available(allowOthers: negotiated && allowsOtherDisplays)
-        let rebuild = try route.choose(available, requested: requested)
+        let available = content.available(allowOthers: negotiated && allowsOtherDisplays, granted: pinnedScreen)
+        if let pinnedScreen {
+            guard desktopID() == pinnedScreen, MacDesktop.canShare(pinnedScreen, in: available) else {
+                throw LinkError.missingVideo
+            }
+        }
+        let rebuild = try route.choose(available, requested: pinnedScreen ?? requested)
         guard let catalog = route.catalog, let current = catalog.current else { throw LinkError.missingVideo }
         if rebuild {
             if resuming == nil {
@@ -630,34 +614,35 @@ import os
         }
         workspace?.windowAccess = SharedWindowAccess(
             inventory: DisplayCatalog(items: content.items, selected: catalog.selected, generation: catalog.generation),
-            permitted: Set(available.map(\.id)))
+            permitted: pinnedScreen.map { [$0] } ?? Set(available.map(\.id)))
         workspace?.catalog = catalog
         let generation = catalog.generation
         func announceDisplay() throws {
             guard negotiated else { return }
-            let message = String(decoding: try JSONEncoder().encode(catalog), as: UTF8.self)
-            peer.control(["t": rebuild ? "displayChanged" : "displayList", "msg": message])
+            let visible = pinnedScreen == nil ? catalog : DisplayCatalog(items: [current], selected: current.id, generation: generation)
+            let message = String(decoding: try JSONEncoder().encode(visible), as: UTF8.self)
+            peer.control(rebuild ? .displayChanged(message) : .displayList(message))
         }
         guard rebuild else {
             try announceDisplay()
             // 重选期间被拦截的已编码帧可能是后续帧的参考，复用原采集流时补独立帧。
-            if !allowsOtherDisplays { capture?.repair() }
+            if !allowsOtherDisplays || pinnedScreen != nil { capture?.repair() }
             updateAccess()
             return
         }
         workspace?.suspendNavigation()
         guard negotiated || capture == nil else { throw LinkError.missingVideo }
-        pictureReady = false
-        stopCursor()
+        video.awaitPicture()
+        inputs.stopCursor()
         if capture != nil { recordStream() }
         sampling?.lastFrame = nil
         capture?.stop()
-        soundRequest = nil
+        audio.forgetSound()
         let displayID = current.id
         let bounds = current.bounds
         let audio = SystemSound { [weak self, weak peer] id, packets, done in
             Task { @MainActor in
-                guard let self, let peer, self.link === peer, self.canPublish(generation), self.allowsSound, self.soundRequest == id else {
+                guard let self, let peer, self.link === peer, self.canPublish(generation), self.allowsSound, self.audio.soundRequest == id else {
                     done()
                     return
                 }
@@ -678,7 +663,7 @@ import os
                 self.record("first encoded frame generation=\(generation)", as: .milestone, at: encoded)
             }
             self.sampling?.lastFrame = encoded
-            self.frames += 1
+            if let packet = packets.first, packet.first != DesktopTiles.type || packet[1] & 2 != 0 { self.frames += 1 }
             self.bytes += packets.reduce(0) { $0 + $1.count }
             let encoder = self.capture?.encoder
             peer.publish(packets, timing: { submitted, completed in
@@ -691,20 +676,29 @@ import os
                 self.displaysChanged()
             } else { peer.close(reason: reason) }
         })
-        let encoder = try await content.prepare(VideoMode(source: bounds.size, request: hello), callbacks)
+        let encoder = try await content.prepare(VideoMode(source: bounds.size, request: hello, refresh: CGDisplayCopyDisplayMode(displayID)?.refreshRate ?? 0), callbacks)
         // 共享可能已在准备期间停止或换人。失效时不创建采集流，也不向新会话发布旧配置。
         guard link === peer, route.catalog?.generation == generation, checkCaptureAccess() else { return }
         let screen = try content.open(current, encoder, audio, callbacks)
         try announceDisplay()
         capture = screen
-        record("HEVC \(screen.encoder.profile.rawValue)")
+        record("video \(screen.encoder.profile.rawValue)")
         if viewerPause.paused { screen.setViewerPaused(true) }
-        if let videoLadder {
-            if !screen.encoder.apply(videoLadder) { record("bitrate setting failed") }
-        } else if reducedBitrate, !screen.setReduced(true) { record("bitrate setting failed") }
-        peer.control(screen.encoder.settings)
-        let publish: (CGRect?, Bool) -> Void = { [weak peer] region, enabled in
-            peer?.control(WindowFit.message(region, enabled: enabled))
+        video.restoreBitrate(on: screen)
+        peer.control(.videoSettings(screen.encoder.settings))
+        let crops = hello.windowCrop == true
+        // 新的采集流从整块屏幕开始。先声明整屏范围，手机就不会把同尺寸的新画面
+        // 套用到上一块屏幕或上一次连接留下的窗口裁剪上。
+        if crops { peer.control(.videoSource(CaptureCrop.source(nil, display: bounds.size, pixels: screen.pixels(for: nil)))) }
+        let publish: (CGRect?, Bool) -> Void = { [weak peer, weak screen] region, enabled in
+            guard let peer else { return }
+            peer.control(WindowFit.message(region, enabled: enabled))
+            // 适配窗口时只采集该窗口。先告诉手机新画面覆盖的范围，再切换采集。
+            guard crops, let screen else { return }
+            let crop = enabled ? region.map { CaptureCrop.rect($0, in: bounds.size) } : nil
+            guard crop != screen.crop else { return }
+            peer.control(.videoSource(CaptureCrop.source(crop, display: bounds.size, pixels: screen.pixels(for: crop))))
+            screen.setCrop(crop)
         }
         if let resuming {
             resuming.fit.rebind(publish)
@@ -725,6 +719,10 @@ import os
     }
 
     func accept(_ connection: NWConnection) async {
+        guard !refusesConnections else {
+            connection.cancel()
+            return
+        }
         guard let previous = link else {
             await serve(HostLink(socket: DesktopSocket(incoming: connection), clock: clock))
             return
@@ -766,11 +764,11 @@ import os
             disconnect(reason: .transportClosed)
             return false
         }
-        switch peer.pollUplink(at: now, paused: viewerPause.paused) {
+        switch peer.pollUplink(at: now, paused: viewerPause.paused && streamHello?.macDesktop != true) {
         case .release:
             // 投递长文时有序接收循环尚未读取后续心跳。依旧松键，但不能据此截断已收到的正文。
             // 撤权、暂停、切屏和真正的超时断开仍会取消未投递的批次。
-            let held = releaseInput(cancelDraft: false)
+            let held = inputs.release(cancelDraft: false)
             record("uplink release keys=\(held.keys) buttons=\(held.buttons) " + peer.uplink.summary(at: now), as: .milestone)
         case .timeout:
             peer.lifetime.finish(.uplinkTimeout)
@@ -788,8 +786,8 @@ import os
         link = peer
         frames = 0
         bytes = 0
-        pictureReady = false
-        firstInput = false
+        video.awaitPicture()
+        inputs.begin()
         began = clock()
         sampling = nil
         record("connection accepted " + resources().summary, as: .milestone)
@@ -797,7 +795,8 @@ import os
         defer { if link === peer { disconnect(reason: .transportClosed) } }
         do {
             if !peer.authorized {
-                try await peer.authenticate(store: store, code: pin, now: now, progress: { [weak self] step in
+                let admission: ((Data) -> Bool)? = isViewing() ? { [weak self] _ in self?.viewerAdmission() == true } : nil
+                try await peer.authenticate(store: store, code: pin, now: now, mayResume: admission, progress: { [weak self] step in
                     guard let self, self.link === peer else { return }
                     self.record("pairing \(step.rawValue)", as: .milestone)
                 }, show: { [weak self] code in
@@ -820,17 +819,16 @@ import os
                     guard let self, let peer, self.link === peer else { return }
                     if self.sampling?.due(at: self.clock()) == true {
                         self.recordStream(periodic: true)
-                        if let mic = self.mic { self.record(mic.diagnostics()) }
+                        self.audio.recordMicrophone()
                     }
                     guard self.checkSession() else { return }
                     self.updateAccess()
-                    if self.soundRoute?.observe(self.outputDevice()) == true, let route = self.soundRoute {
-                        self.record(route.summary)
-                    }
+                    self.audio.observeOutput()
                     if self.canControl && !self.viewerPause.paused {
                         self.workspace?.refreshApps()
+                        self.workspace?.refreshTextFocus()
                         self.fit?.refresh()
-                        if self.pictureReady { self.workspace?.refreshNavigation() }
+                        if self.video.pictureShown { self.workspace?.refreshNavigation() }
                     }
                 }
             }
@@ -839,22 +837,69 @@ import os
             guard checkCaptureAccess() else { return }
             guard let key = peer.viewer else { throw LinkError.rejected }
             var credentials = try peer.readCredentials(store)
-            try credentials.connected(key, model: hello.msg, at: now())
+            try credentials.connected(key, model: hello.msg, identifier: hello.deviceModel, at: now())
             // 此处只更新机型和最近访问时间，授权已持久化且刚刚重新核对。
             do { try store.save(credentials) }
             catch { record("viewer metadata write failed", as: .milestone) }
             currentViewer = credentials.label(for: key)
             peer.lifetime.stage = .display
             record("display requested")
-            let content = try await screens()
+            if hello.cableOnly == true {
+                let interfaces = await cableInterfaces()
+                guard link === peer, CablePath.matches(peer.socket.connection.currentPath, interfaces: interfaces) else {
+                    refuse("cable", to: peer)
+                    return
+                }
+                peer.socket.connection.pathUpdateHandler = { [weak peer] path in
+                    if !CablePath.matches(path, interfaces: interfaces) {
+                        Task { @MainActor in peer?.close() }
+                    }
+                }
+            }
+            var desktop: UInt32?, reclaimed = false
+            if peer.version == 2, hello.macDesktop == true, hello.match5K == true, hello.kind == "physicalDisplays" {
+                desktop = await prepareDesktop()
+                guard link === peer else {
+                    // 准备期间已断开，且没有新的连接接手。
+                    if link == nil { releaseDesktop() }
+                    return
+                }
+            } else {
+                // #53 5K 屏在断开后保留 30 秒。等到本次会话中途才收回，会突然切屏并打断操作。
+                reclaimed = await reclaimDesktop()
+                guard link === peer else { return }
+                if reclaimed { record("desktop display reclaimed", as: .milestone) }
+            }
+            var content = try await screens()
+            // 新建的 5K 屏，或收回后恢复的主屏，可能稍后才出现在可采集列表中。
+            for _ in 0..<20 {
+                guard link === peer, desktop != nil || reclaimed,
+                      !content.items.contains(where: { desktop == nil ? $0.main : $0.id == desktop }) else { break }
+                try await Task.sleep(for: .milliseconds(100))
+                content = try await screens()
+            }
             guard link === peer else { return }
+            if peer.version == 2 {
+                guard let id = desktop, desktopID() == id, MacDesktop.canShare(id, in: content.available(allowOthers: allowsOtherDisplays, granted: id)) else {
+                    refuse("display", to: peer)
+                    return
+                }
+                pinnedScreen = id
+                peer.control(record: DesktopUpdate(t: "desktopOffer", kind: hello.lossless == true ? "lossless" : "auto",
+                                                  code: Int(id), w: 5120, h: 2880, fps: 60))
+                var reply = try await peer.receive()
+                // 准备显示器期间，观看端已开始发送心跳。
+                while reply.t == "ping" { reply = try await peer.receive() }
+                guard link === peer, reply.t == "desktopAccept", reply.code == Int(id), desktopID() == id else { return }
+            } else if hello.match5K == true || hello.lossless == true { throw LinkError.rejected }
+            if hello.macDesktop == true { visibleDesktop(true) }
             streamHello = hello
             let saved = claimLayout(owner: key, hello: hello, content: content)
             fit = saved?.fit
-            let tools = Workspace(link: peer, library: library, scan: navigationScan,
+            let tools = Workspace(link: peer, library: library, scan: navigationScan, textFocus: textFocus,
                                   glyphs: { [weak self] frames in
                 await self?.capture?.navigationGlyphs(frames) ?? [:]
-            },
+            }, memory: navigationMemory,
                                   onScreen: PreviewBinding.onScreen, allowed: { [weak self, weak peer] in
                 guard let self, let peer else { return false }
                 return self.link === peer && self.canControl && !self.viewerPause.paused && !self.route.switching
@@ -867,7 +912,7 @@ import os
                 self.displaysChanged(requested: id)
             }
             workspace = tools
-            peer.control(["t": "screens", "kind": "beside", "mirrored": true])
+            peer.control(.screens(arrangement: "beside", mirrored: true))
             peer.lifetime.stage = .capture
             try await configure(content, requested: saved?.display.id, hello: hello, peer: peer, resuming: saved)
             guard link === peer else { return }
@@ -882,20 +927,53 @@ import os
                 let event: DesktopInput
                 switch incoming {
                 case .microphone(let packet):
-                    guard allowsMic, canControl, let mic else { continue }
-                    do { try mic.receive(packet) } catch { endMic(failed: true) }
+                    audio.receive(packet, allowed: allowsMic && canControl)
                     continue
-                case .control(let command): event = command
+                case .control(var command):
+                    if hello.macDesktop != true {
+                        command.virtualKey = nil
+                        command.scrollPhase = nil
+                        command.momentumPhase = nil
+                    }
+                    event = command
                 }
                 guard let screen = capture else { continue }
-                if event.t == "viewerActive", let id = event.t0, let active = event.down {
+                // 自动回车未完成时先等它，再处理切换、暂停与断开。
+                if event.t == "frameAck", pinnedScreen != nil, let id = event.code,
+                   event.generation == route.catalog?.generation {
+                    if event.kind == "bands" { screen.acknowledgeBands(id) }
+                    else { screen.acknowledge(id) }
+                    continue
+                }
+                if event.t == "releaseInput", hello.macDesktop == true {
+                    inputs.release()
+                    continue
+                }
+                if event.t == MacDesktop.wallpaper, hello.macDesktop == true {
+                    sendWallpaper(to: peer)
+                    continue
+                }
+                // 雷雳观看端切到别的桌面。视频继续发送，其余与暂停时一样收起。
+                if event.t == MacDesktop.visibility, hello.macDesktop == true, hello.cableOnly == true, let visible = event.down {
+                    visibleDesktop(visible)
+                    if !visible {
+                        inputs.release()
+                        audio.stopSound(on: screen)
+                    }
+                    record(visible ? "viewer visible" : "viewer hidden", as: .milestone)
+                    continue
+                }
+                let message = await inputs.admit(event)
+                guard link === peer else { return }
+                if case .viewerActive(let pauseID, let state) = message, let id = pauseID, let active = state {
                     if active {
                         guard viewerPause.resume(id: id, at: clock()) else {
                             peer.lifetime.finish(.viewerBackground)
                             return
                         }
                         updateAccess()
-                        peer.control(["t": "viewerResumed", "t0": id])
+                        peer.control(.viewerResumed(pauseID: id))
+                        if hello.macDesktop == true { visibleDesktop(true) }
                         screen.setViewerPaused(false)
                         screen.repair()
                         if canControl {
@@ -904,185 +982,75 @@ import os
                             tools.refreshNavigation(force: true)
                         }
                         record("viewer resumed", as: .milestone)
-                    } else if viewerPause.begin(id: id, at: clock()) {
-                        releaseInput()
-                        stopCursor()
-                        endMic()
+                    } else if viewerPause.begin(id: id, at: clock(), sustained: hello.macDesktop == true) {
+                        if hello.macDesktop == true { route.awaitPicture(); video.awaitPicture() }
+                        visibleDesktop(false)
+                        inputs.release()
+                        inputs.stopCursor()
+                        audio.endMic()
                         tools.stop()
-                        if soundRequest != nil {
-                            soundRequest = nil
-                            screen.setSound(nil, opus: false) { _ in }
-                        }
+                        audio.stopSound(on: screen)
                         screen.setViewerPaused(true)
                         record("viewer paused", as: .milestone)
                     }
                     continue
                 }
-                if viewerPause.paused && event.t != "bye" { continue }
+                let leaving = if case .bye = message { true } else { false }
+                if viewerPause.paused && !leaving {
+                    if event.t == "ping", hello.macDesktop == true, let sent = event.t0 { peer.control(.pong(screen.encoder.pong(sent))) }
+                    continue
+                }
+                if pinnedScreen != nil && !["ping", "pictureReady", "keyframe", "pointer", "scroll", "key", "sound", "bye"].contains(event.t) { continue }
                 if event.isReturnPress, let required = event.afterText, required != postedTextID {
                     record("return skipped textID=\(required)", as: .milestone)
                     continue
                 }
-                let otherInput = ["key", "appShortcut", "macShortcut", "text", "navigation", "activate", "pointer"].contains(event.t)
-                if otherInput { caret = CaretBinding() }
-                if speech?.held != nil, otherInput || event.t == "caret" && event.kind == "begin" {
-                    endMic()
+                if message.takesFocus { inputs.focusChanged() }
+                let beginsCaret = if case .caret(let request) = message { request.kind == "begin" } else { false }
+                if audio.holdsVoiceKey, message.takesFocus || beginsCaret {
+                    audio.endMic()
                 }
                 let identified = hello.kind == "physicalDisplays"
-                let interactive = canControl && (identified ? route.accepts(event.generation) : !route.switching)
-                switch event.t {
-                case "selectDisplay":
+                let currentGeneration = !identified || route.accepts(event.generation)
+                let interactive = canControl && (identified ? currentGeneration : !route.switching)
+                let turn = ViewerTurn(peer: peer, screen: screen, workspace: tools, event: event, identified: identified,
+                                      currentGeneration: currentGeneration, interactive: interactive) { [weak self, weak peer] in
+                    guard let self, let peer else { return false }
+                    return self.link === peer && peer.authorized && !self.viewerPause.paused && self.canControl &&
+                        (identified ? self.route.accepts(event.generation) : !self.route.switching)
+                }
+                switch message {
+                // 显示器路由与连接本身由本类处理。
+                case .selectDisplay(let requested):
                     guard identified, allowsOtherDisplays, route.accepts(event.generation),
-                          let code = event.code, let id = UInt32(exactly: code),
+                          let code = requested, let id = UInt32(exactly: code),
                           route.catalog?.items.contains(where: { $0.id == id }) == true else { continue }
                     displaysChanged(requested: id)
-                case "ping": if let t = event.t0 { peer.control(screen.encoder.pong(t)) }
-                case "pictureProgress":
-                    guard event.generation == route.catalog?.generation, let timing = event.picture,
-                          timing.ready == nil else { continue }
-                    record("viewer progress generation=\(event.generation ?? 0) \(timing.summary)")
-                case "pictureReady":
+                case .ping(let sentAt): if let t = sentAt { peer.control(.pong(screen.encoder.pong(t))) }
+                case .pictureReady(let picture):
+                    // 首帧就绪推进显示器代次，此后才开放导航并恢复重连前选中的窗口。
                     guard !identified || event.generation == route.catalog?.generation else { continue }
                     route.confirm(event.generation)
-                    guard !identified || route.ready else { continue }
-                    if !pictureReady || event.picture?.reason == .resume {
-                        let timing = event.picture.map { " " + $0.summary } ?? ""
-                        record("viewer renderer ready generation=\(event.generation ?? 0)\(timing)", as: .milestone)
+                    guard !identified || route.ready, video.pictureReady(picture, generation: event.generation) else { continue }
+                    if canControl { tools.refreshNavigation(force: true) }
+                    if resumeSelection, canControl, fit?.hasSelection == true {
+                        peer.control(.windowRegion(.init(state: "resumeSelected")))
                     }
-                    if !pictureReady {
-                        pictureReady = true
-                        if canControl { tools.refreshNavigation(force: true) }
-                        if resumeSelection, canControl, fit?.hasSelection == true {
-                            peer.control(["t": "windowRegion", "kind": "resumeSelected"])
-                        }
-                        resumeSelection = false
-                    }
-                case "mic":
-                    guard let id = event.t0 else { continue }
-                    if event.down == true {
-                        let mode = event.kind.flatMap(PhoneVoice.Mode.init(rawValue:))
-                        guard canControl, route.ready, !route.switching, event.kind == nil || mode != nil else {
-                            peer.control(["t": "mic", "t0": id, "kind": "failed"])
-                            continue
-                        }
-                        startMic(id: id, peer: peer, mode: mode)
-                    }
-                    else if mic?.request == id { endMic() }
-                case "dictate":
-                    guard interactive, let mic, event.t0 == mic.request, speech == nil, let phoneVoice else { continue }
-                    speech = PhoneVoice(.dictate, source: phoneVoice, now: clock())
-                case "sound":
-                    guard let id = event.t0, allowsSound, !identified || route.accepts(event.generation), screen.soundAvailable else { continue }
-                    let enable = event.down == true
-                    guard enable || soundRequest == id else { continue }
-                    soundRequest = enable ? id : nil
-                    // 新版手机以 kind "opus" 请求压缩声音。旧版手机不带该字段，继续收 PCM。
-                    let opus = enable && event.kind == SoundOpusPacket.request
-                    screen.setSound(soundRequest, opus: opus) { [weak self, weak peer, weak screen] success in
-                        guard let self, let peer, let screen, self.link === peer, self.capture === screen else { return }
-                        if !success { self.soundRequest = nil }
-                        let kind = success ? (enable ? "on" : "off") : "failed"
-                        self.record("sound " + kind + (enable && success ? (opus ? " opus" : " pcm") : ""))
-                        peer.control(["t": "sound", "kind": kind, "t0": id])
-                    }
-                case "restoreWindows":
-                    guard interactive, identified, tools.moves.hasMoves else { continue }
-                    fit?.restoreMoves(tools.moves)
-                    updateAccess()
-                case "apps", "appWindows":
-                    let moving = event.t == "appWindows" && event.kind == "moveHere"
-                    // 显示器或权限变化时，仍需结束手机上已发出的操作，不刷新应用或窗口列表。
-                    guard interactive, !moving || (identified && allowsOtherDisplays) else {
-                        if let receipt = WorkspaceReceipt.message(for: event, success: false) { peer.control(receipt) }
-                        continue
-                    }
-                    await tools.perform(event)
-                    if moving { updateAccess() }
-                case "fitWindow":
-                    guard interactive else { continue }
-                    fit?.handle(event)
-                case "keyframe":
-                    screen.repair()
-                    record("keyframe requested")
-                case "data":
-                    let reduced = event.kind == "low"
-                    if let received = event.kbps {
-                        // 新版手机附带实收视频码率，每次一级，见 VideoLadder。0 表示手机尚无统计。
-                        // msg=constrained 为手机按系统受限路径（低数据模式）请求节流，不按往返时延豁免。
-                        let applied = screen.encoder.step(down: reduced, received: received > 0 ? received : nil,
-                                                          age: event.age.flatMap { $0 >= 0 ? $0 : nil },
-                                                          constrained: event.msg == "constrained")
-                        let ladder = screen.encoder.currentLadder
-                        // 级数不变化设置时也要保留，采集重建后按同一级数恢复。
-                        videoLadder = ladder.levels.isEmpty ? nil : ladder
-                        reducedBitrate = false
-                        peer.control(screen.encoder.settings)
-                        let target = ladder.kbps.map(String.init) ?? "full"
-                        record("bitrate step \(reduced ? "down" : "up")\(event.msg == "constrained" ? " constrained" : "") received=\(received) age=\(event.age ?? -1) kbps=\(target) fps=\(ladder.fps(screen.encoder.mode)) depth=\(ladder.levels.count)\(applied ? "" : " unchanged")")
-                        continue
-                    }
-                    let applied = screen.setReduced(reduced)
-                    if applied {
-                        reducedBitrate = reduced
-                        videoLadder = nil
-                    }
-                    peer.control(screen.encoder.settings)
-                    record(applied ? (event.kind == "low" ? "reduced bitrate" : "full bitrate") : "bitrate setting failed")
-                case "bye": return
-                case "caret":
-                    guard let id = event.t0 else { continue }
-                    let status = caret.handle(event, allowed: interactive && tools.permitsFocusedWindow(), focus: caretTarget) { [input] key in
-                        input.handle(key, in: screen.bounds)
-                    }
-                    if let status { peer.control(["t": "caret", "kind": status, "t0": id]) }
-                case "selection":
-                    guard let id = event.t0 else { continue }
-                    peer.control(SelectionReply.read(allowed: interactive && tools.permitsFocusedWindow(), using: selection).message(id: id))
-                case "text":
-                    guard let id = event.t0 else { continue }
-                    var partial = ""
-                    let posted = await input.insertDraft(event.msg ?? "", interrupted: { batches in
-                        partial = " completedBatches=\(batches)"
-                    }) {
-                        self.link === peer && peer.authorized && !self.viewerPause.paused && self.canControl &&
-                            (identified ? self.route.accepts(event.generation) : !self.route.switching) && tools.permitsFocusedWindow()
-                    }
-                    guard link === peer, peer.authorized else { return }
-                    postedTextID = posted ? id : nil
-                    record(posted ? "text posted" : "text rejected" + partial)
-                    peer.control(["t": "textReceipt", "t0": id, "kind": posted ? "posted" : "rejected"])
-                case "cursorSync":
-                    guard interactive, let sequence = event.t0 else { continue }
-                    syncCursor(event.down == true, peer: peer, bounds: screen.bounds, sequence: sequence)
-                case "navigation" where !interactive:
-                    if let request = event.t0 {
-                        peer.control(["t": "navigation", "kind": NavigationResult.unavailable.rawValue, "t0": request])
-                        record("navigation press=unavailable")
-                    }
-                case "macShortcut":
-                    guard interactive && tools.permitsFocusedWindow() else { continue }
-                    if !input.performMacShortcut(event, front: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
-                        record("Mac shortcut rejected")
-                        tools.refreshApps(requested: true)
-                    }
-                case "appShortcut":
-                    guard interactive && tools.permitsFocusedWindow() else { continue }
-                    let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-                    if !input.performShortcut(event, front: front, bounds: screen.bounds) {
-                        record("app shortcut rejected")
-                        tools.refreshApps(requested: true)
-                    }
-                case "pointer", "key", "scroll":
-                    // 放开已按住的键不依赖焦点，避免本机切屏后修饰键卡住。
-                    if interactive && (event.t != "key" || event.down == false || tools.permitsFocusedWindow()) {
-                        if !firstInput { firstInput = true; record("first control event") }
-                        input.handle(event, in: screen.bounds)
-                        if event.t == "pointer", let sequence = event.t0 {
-                            cursor.posted(sequence, at: clock())
-                        }
-                    }
-                default:
-                    if interactive { await tools.perform(event) }
+                    resumeSelection = false
+                case .bye: return
+                case .pictureProgress, .keyframe, .bitrate:
+                    video.handle(message, turn, currentGeneration: route.catalog?.generation)
+                case .microphone, .dictate, .sound:
+                    audio.handle(message, turn, allowsSound: allowsSound, allowsMic: canControl && allowsMic,
+                                 displayReady: route.ready && !route.switching)
+                case .apps, .appWindows, .fitWindow, .restoreWindows, .navigation, .media:
+                    if await tools.receive(message, turn, allowsOtherDisplays: allowsOtherDisplays) { updateAccess() }
+                case .text, .caret, .selection, .cursorSync, .macShortcut, .appShortcut, .pointer, .key, .scroll:
+                    guard await inputs.handle(message, turn, postedText: &postedTextID) else { return }
+                case .hello, .viewerActive, .canvas, .magnify, .rotate, .screens, .windows, .unknown:
+                    // 本版本主机不处理：hello 只在握手时读取，暂停与恢复已在上方处理，缺字段时忽略。
+                    // 画布、缩放、旋转、屏幕与窗口消息仅供旧版主机。未知类型留给更新的主机。
+                    continue
                 }
             }
         } catch {
@@ -1119,3 +1087,5 @@ struct SharingSuspension {
         return previouslySharing
     }
 }
+
+extension HostService: HostSessionState {}

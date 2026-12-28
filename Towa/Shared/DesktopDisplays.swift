@@ -47,6 +47,8 @@ nonisolated struct DisplayRoute {
         return rebuild
     }
 
+    mutating func awaitPicture() { ready = false }
+
     mutating func confirm(_ generation: Int?) {
         guard let generation, generation == catalog?.generation else { return }
         ready = true

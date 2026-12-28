@@ -204,7 +204,6 @@ nonisolated struct NoiseXX {
     #endif
 }
 
-#if os(iOS)
 // 串行加密和提交不能分离。只有 DesktopSession 持有正在使用的发送计数器。
 // 系统完成回调用来报告本批写入结果，下一批不必等它返回。
 nonisolated struct StreamSender: Sendable {
@@ -235,8 +234,6 @@ nonisolated struct StreamSender: Sendable {
     }
 }
 
-#endif
-
 nonisolated final class DesktopSocket: Sendable {
     let connection: NWConnection
     #if DEBUG && os(iOS)
@@ -249,11 +246,12 @@ nonisolated final class DesktopSocket: Sendable {
     }
     #endif
 
-    init(_ endpoint: NWEndpoint) {
+    init(_ endpoint: NWEndpoint, interface: NWInterface? = nil) {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         let parameters = NWParameters(tls: nil, tcp: tcp)
         parameters.serviceClass = .interactiveVideo
+        parameters.requiredInterface = interface
         connection = NWConnection(to: endpoint, using: parameters)
         #if DEBUG && os(iOS)
         dial.observe(connection)
